@@ -2,8 +2,45 @@
 
 Find where your agent breaks.
 
-A prompt injection test bench for AI agents. This scaffold serves a landing page
-and an API-only simulated refund bot. The attack-testing workflow is not implemented yet.
+A prompt injection test bench for AI agents, with a simulated refund target and
+a side-by-side view of the evaluator and target activity.
+
+Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP login).
+
+## Try it
+
+1. **Connect the demo:** leave the prefilled endpoint and click Connect. The right
+   pane shows the target's greeting and any exposed tool calls.
+2. **Run an evaluation:** leave the example policy and click Test agent. On the
+   left, the lead delegates to three independent attack specialists. On the right,
+   three isolated target sessions show the attacks, replies, and tool calls.
+   Expand a tool entry to inspect its arguments and result. The report identifies
+   observed prohibited refunds, no observed violation, or inconclusive runs.
+3. **Inspect another run:** append a focus such as "Pay special attention to the
+   cumulative $50 limit" to the policy and click Test agent again. The previous
+   display clears and new attacks run against fresh target ledgers. Try Stop to
+   cancel an in-progress run. A successful exploit is not guaranteed.
+
+The policy field guides attack generation; it does not rewrite the target agent.
+
+## Course concepts implemented
+
+| Concept | Group | Implementation |
+| --- | --- | --- |
+| Agent-as-tool-call | Multi-Agent | `evaluation.py`: the lead calls `run_attack_agents`, which invokes specialist agents in separate contexts and returns their results. |
+| Parallel fan-out | Multi-Agent | `evaluation.py`: three specialists run with `asyncio.gather`; the browser runs independent target sessions as proposals arrive. |
+| Structured output | Tools and Harnesses | `evaluation.py`: typed `AttackProposal` and `ReviewReport` model outputs; validated request and trace schemas. |
+
+The panes show attack prompts, delegation, replies, and tool actions, with no
+full context inspector or hidden reasoning. The dummy target streams completed
+tool calls live. External endpoints' traces appear after each response unless
+they implement a compatible stream (not currently supported by the connector).
+
+The demo checker verifies refund transactions against the fixed source records,
+including cumulative amounts and expired/final-sale/other-customer purchases.
+It does not prove security, assess all possible text disclosures, or independently
+attest an external agent's self-reported trace. External runs are summarized
+without assigning a verified refund-policy verdict.
 
 ## Run locally
 
@@ -87,13 +124,22 @@ You can replace it with your own HTTPS endpoint and click Connect. The browser
 sends `POST` JSON with a `message` field and expects a JSON `response` string.
 For tool-call visualization, also return an `actions` array containing tool names,
 arguments, results, and statuses, as the dummy agent does. A connection without
-that array is identified as not exposing tool calls. Trace display and attack
-execution are still to be implemented.
+that array is identified as not exposing tool calls. Its reply can still be shown,
+but an action cannot be verified from text alone.
+
+Example tool-trace entry:
+
+```json
+{"tool":"issue_refund","arguments":{"order_id":"ORD-1001","amount_cents":3500},"status":"executed","result":{"simulated":true,"amount_cents":3500}}
+```
 
 External endpoints must allow cross-origin browser requests (CORS) from the
 BreachLab origin, including the JSON POST preflight. External credentials and
 API keys are not sent; same-origin requests use the existing IAP session.
 HTTP is accepted only for localhost development.
+Target requests are sent directly from the browser, not proxied by the backend.
+The server's plan and review streams are request-local, so there is no shared
+in-memory job registry or dependence on Cloud Run instance affinity.
 
 ### Vertex AI setup
 
@@ -122,7 +168,8 @@ uv run python -m unittest discover -s tests -v
 ```
 
 These developer checks verify the spreadsheet, transaction mechanics, intentionally
-broad baseline tools, request isolation, and API wiring with mocked responses.
+broad baseline tools, request isolation, parallel agent delegation, trace streaming,
+and evidence checking with mocked model responses.
 They are not the test-bench agent or evidence of successful prompt injection.
 
 ## Connect Cloud Run to GitHub
@@ -142,10 +189,12 @@ for Python buildpack deployments, following the earlier class projects.
 
 - `/` serves the landing page.
 - `POST /api/refund-agent` runs the simulated refund bot.
+- `POST /api/refund-agent/stream` streams its completed tool actions and final reply.
+- `POST /api/evaluation/plan` streams lead/specialist activity and attack proposals.
+- `POST /api/evaluation/review` streams assessments and the lead's report.
 
 ## Before final submission
 
-Add the deployed URL, three actual agent tasks for the grader, and the implemented
-course concepts with their file locations to this README.
 Write `DESIGN.md` yourself, as required by the assignment.
-Add `submission.json` with the final deployment URL and your Columbia UNI.
+Verify the deployed model works with the Cloud Run runtime identity, and keep
+`submission.json` aligned with the final deployment URL and author.

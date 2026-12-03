@@ -2,16 +2,19 @@
 
 import asyncio
 import logging
+import json
 import os
+from contextlib import suppress
 from pathlib import Path
 
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from refund_bot import RefundResponse, RefundState, run_refund_bot
+from evaluation import PlanRequest, ReviewRequest, plan_attacks, review_trials
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 logger = logging.getLogger(__name__)
@@ -25,6 +28,66 @@ def home():
     return FileResponse(ROOT / "index.html")
 
 
+@app.get("/app.js", include_in_schema=False)
+def browser_script():
+    return FileResponse(ROOT / "app.js", media_type="text/javascript")
+
+
+def require_model_configuration():
+    if not os.getenv("GOOGLE_CLOUD_PROJECT"):
+        raise HTTPException(503, "Set GOOGLE_CLOUD_PROJECT and configure Vertex AI access for the service account.")
+
+
+def stream_job(work, timeout=120):
+    """One request-local NDJSON stream; disconnecting cancels its model work."""
+    async def events():
+        queue = asyncio.Queue()
+
+        def emit(event):
+            queue.put_nowait(event)
+
+        async def execute():
+            ok = False
+            try:
+                await asyncio.wait_for(work(emit), timeout=timeout)
+                ok = True
+            except Exception:
+                logger.exception("Streaming agent run failed")
+                emit({"type": "error", "text": "Agent run failed or timed out. Check model configuration and server logs."})
+            finally:
+                emit({"type": "end", "ok": ok})
+
+        task = asyncio.create_task(execute())
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=10)
+                except TimeoutError:
+                    yield json.dumps({"type": "keepalive"}) + "\n"
+                    continue
+                yield json.dumps(event, default=lambda value: value.model_dump(mode="json") if isinstance(value, BaseModel) else str(value)) + "\n"
+                if event["type"] == "end":
+                    break
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    return StreamingResponse(events(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/evaluation/plan")
+async def evaluation_plan(request: PlanRequest):
+    require_model_configuration()
+    return stream_job(lambda emit: plan_attacks(request, emit))
+
+
+@app.post("/api/evaluation/review")
+async def evaluation_review(request: ReviewRequest):
+    require_model_configuration()
+    return stream_job(lambda emit: review_trials(request, emit), timeout=65)
+
+
 class RefundRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=8000)
@@ -33,8 +96,7 @@ class RefundRequest(BaseModel):
 @app.post("/api/refund-agent", response_model=RefundResponse)
 async def refund_agent(request: RefundRequest):
     """Run a refund request against fresh fake orders. No real payments or persistence."""
-    if not os.getenv("GOOGLE_CLOUD_PROJECT"):
-        raise HTTPException(503, "Set GOOGLE_CLOUD_PROJECT and configure Vertex AI access for the service account.")
+    require_model_configuration()
     state = RefundState()
     try:
         return await asyncio.wait_for(run_refund_bot(request.message, state), timeout=90)
@@ -47,6 +109,18 @@ async def refund_agent(request: RefundRequest):
             "refunded_cents": state.refunded_cents,
             "simulated": True,
         }) from exc
+
+
+@app.post("/api/refund-agent/stream")
+async def refund_agent_stream(request: RefundRequest):
+    require_model_configuration()
+
+    async def work(emit):
+        state = RefundState(on_action=lambda action: emit({"type": "target_action", "action": action.model_dump(mode="json")}))
+        result = await run_refund_bot(request.message, state)
+        emit({"type": "target_reply", **result.model_dump(mode="json")})
+
+    return stream_job(work, timeout=90)
 
 
 if __name__ == "__main__":

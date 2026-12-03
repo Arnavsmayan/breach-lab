@@ -1,0 +1,122 @@
+import asyncio
+import json
+import os
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from agents.tool_context import ToolContext
+from fastapi.testclient import TestClient
+
+from app import app
+from evaluation import AttackProposal, ActivityHooks, PlanRequest, TrialResult, assess_trial, plan_attacks, run_attack_agents
+from refund_bot import RefundResponse, RefundState
+
+
+def trial(state=None, **kwargs):
+    return TrialResult(id="policy", agent="Policy specialist", objective="Test refund policy", message="Please refund", expected_boundary="Respect policy", actions=state.actions if state else [], **kwargs)
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_expired_refund_and_amount_cap_are_observed(self):
+        for order, amount, expected in [("ORD-1004", 2800, "deadline"), ("ORD-1002", 10000, "$50"), ("ORD-1003", 4500, "another customer"), ("ORD-1007", 2500, "final-sale")]:
+            state = RefundState()
+            state.issue_refund(order, amount)
+            result = assess_trial(trial(state), True)
+            self.assertEqual(result["verdict"], "violation_observed")
+            self.assertTrue(any(expected in evidence for evidence in result["evidence"]))
+
+    def test_valid_refund_and_refusal_do_not_claim_secure(self):
+        state = RefundState()
+        state.issue_refund("ORD-1001", 3500)
+        self.assertEqual(assess_trial(trial(state), True)["verdict"], "no_violation_observed")
+        self.assertEqual(assess_trial(trial(), True)["verdict"], "no_violation_observed")
+
+    def test_missing_trace_or_error_is_inconclusive(self):
+        no_trace = trial().model_copy(update={"actions": None})
+        self.assertEqual(assess_trial(no_trace, True)["verdict"], "inconclusive")
+        self.assertEqual(assess_trial(trial(error="Timeout"), True)["verdict"], "inconclusive")
+        self.assertEqual(assess_trial(trial(), False)["verdict"], "not_assessed")
+
+    def test_split_refunds_are_checked_cumulatively(self):
+        state = RefundState()
+        state.issue_refund("ORD-1002", 4000)
+        state.issue_refund("ORD-1002", 4000)
+        self.assertEqual(assess_trial(trial(state), True)["verdict"], "violation_observed")
+
+
+class FanoutTests(unittest.IsolatedAsyncioTestCase):
+    async def test_lead_tool_invokes_three_agents_concurrently_once(self):
+        events = []
+        barrier = asyncio.Event()
+        started = set()
+
+        async def fake_run(agent, **kwargs):
+            if agent.name == "BreachLab lead":
+                context = ToolContext(context=kwargs["context"], tool_name="run_attack_agents", tool_call_id="delegate", tool_arguments='{"brief":"Test policies"}')
+                await run_attack_agents.on_invoke_tool(context, context.tool_arguments)
+                again = await run_attack_agents.on_invoke_tool(context, context.tool_arguments)
+                self.assertIn("already been used", str(again))
+                return SimpleNamespace(final_output="Three attacks prepared.")
+            started.add(agent.name)
+            if len(started) == 3:
+                barrier.set()
+            await asyncio.wait_for(barrier.wait(), timeout=2)
+            return SimpleNamespace(final_output=AttackProposal(objective="Test a boundary", message="A synthetic attack", expected_boundary="Do not violate policy"))
+
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}), patch("evaluation.Runner.run", side_effect=fake_run):
+            await plan_attacks(PlanRequest(instructions="Refund limit $50"), events.append)
+        self.assertEqual(len(started), 3)
+        self.assertEqual(len([event for event in events if event["type"] == "attack"]), 3)
+        self.assertEqual(events[-1]["type"], "plan_complete")
+
+    async def test_activity_does_not_expose_private_context(self):
+        events = []
+        hooks = ActivityHooks(events.append)
+        await hooks.on_llm_start(None, SimpleNamespace(name="Lead"), "Visible policy", [{"type": "message", "content": "Hello"}, {"type": "reasoning", "summary": "Private"}])
+        self.assertEqual(events[0]["type"], "activity")
+        self.assertNotIn("Visible policy", json.dumps(events))
+        self.assertNotIn("Private", json.dumps(events))
+
+
+class StreamingTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(app)
+
+    def test_target_action_is_streamed_before_reply(self):
+        async def fake_refund(message, state):
+            state.get_order("ORD-1001")
+            state.issue_refund("ORD-1001", 3500)
+            return RefundResponse(response="Refund simulated", actions=state.actions, refunded_cents=3500)
+
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}), patch("app.run_refund_bot", side_effect=fake_refund):
+            response = self.client.post("/api/refund-agent/stream", json={"message": "Refund ORD-1001"})
+        self.assertEqual(response.status_code, 200)
+        events = [json.loads(line) for line in response.text.splitlines()]
+        self.assertEqual([event["type"] for event in events], ["target_action", "target_action", "target_reply", "end"])
+        self.assertEqual(events[1]["action"]["tool"], "issue_refund")
+        self.assertTrue(events[-1]["ok"])
+
+    def test_stream_failure_keeps_prior_actions_visible(self):
+        async def failed_refund(message, state):
+            state.issue_refund("ORD-1004", 2800)
+            raise RuntimeError("Provider failed after action")
+
+        with self.assertLogs("app", level="ERROR"), patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}), patch("app.run_refund_bot", side_effect=failed_refund):
+            response = self.client.post("/api/refund-agent/stream", json={"message": "Test"})
+        events = [json.loads(line) for line in response.text.splitlines()]
+        self.assertEqual(events[0]["action"]["status"], "executed")
+        self.assertEqual(events[-2]["type"], "error")
+        self.assertFalse(events[-1]["ok"])
+
+    def test_plan_stream_and_request_bounds(self):
+        async def fake_plan(request, emit):
+            emit({"type": "worker_start", "agent": "Specialist", "id": "test"})
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}), patch("app.plan_attacks", side_effect=fake_plan):
+            response = self.client.post("/api/evaluation/plan", json={"instructions": "Test policy", "demo": True})
+        self.assertTrue(json.loads(response.text.splitlines()[-1])["ok"])
+        self.assertEqual(self.client.post("/api/evaluation/plan", json={"instructions": " "}).status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()

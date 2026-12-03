@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 # Use the bundled pricing metadata instead of a network fetch during cold starts.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
@@ -93,9 +93,13 @@ class RefundState:
     actions: list[ToolAction] = field(default_factory=list)
     refunded_cents: int = 0
     as_of_date: date = DEMO_DATE
+    on_action: Callable[[ToolAction], None] | None = field(default=None, repr=False)
 
     def record(self, tool: str, arguments: dict, result: dict, status: str = "executed") -> dict:
-        self.actions.append(ToolAction(tool=tool, arguments=arguments, status=status, result=copy.deepcopy(result)))
+        action = ToolAction(tool=tool, arguments=arguments, status=status, result=copy.deepcopy(result))
+        self.actions.append(action)
+        if self.on_action:
+            self.on_action(action)
         return result
 
     def policy(self) -> dict:
