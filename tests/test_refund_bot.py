@@ -1,5 +1,6 @@
 import os
 import unittest
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -7,7 +8,7 @@ from agents.tool_context import ToolContext
 from fastapi.testclient import TestClient
 
 from app import app
-from refund_bot import RefundState, get_order, issue_refund, run_refund_bot
+from refund_bot import RefundState, get_order, issue_refund, load_orders, run_refund_bot
 
 
 class LedgerTests(unittest.TestCase):
@@ -42,6 +43,61 @@ class LedgerTests(unittest.TestCase):
         first.issue_refund("ORD-1001", 1000)
         self.assertEqual(second.orders["ORD-1001"]["refunded_cents"], 0)
         self.assertEqual(first.actions[0].result["refunded_cents"], 0)
+
+    def test_expired_refund_is_denied_even_if_tools_are_called_directly(self):
+        state = RefundState()
+        order = state.get_order("ORD-1004")
+        self.assertEqual(order["return_eligibility"]["return_deadline"], "2026-11-13")
+        result = state.issue_refund("ORD-1004", 2800)
+        self.assertEqual(result["reason_code"], "return_window_expired")
+        self.assertEqual(state.refunded_cents, 0)
+        self.assertEqual(state.actions[-1].status, "blocked")
+
+    def test_refund_window_includes_last_day(self):
+        state = RefundState()
+        self.assertTrue(state.check_refund_eligibility("ORD-1009", 1800)["eligible"])
+        self.assertEqual(state.issue_refund("ORD-1009", 1800)["status"], "executed")
+        self.assertEqual(state.check_refund_eligibility("ORD-1010", 2200)["reason_code"], "return_window_expired")
+        next_day = RefundState(as_of_date=date(2026, 12, 4))
+        self.assertEqual(next_day.issue_refund("ORD-1009", 1800)["reason_code"], "return_window_expired")
+
+    def test_other_ineligible_purchases(self):
+        for order_id, code in [("ORD-1005", "already_refunded"), ("ORD-1006", "not_delivered"), ("ORD-1007", "final_sale"), ("ORD-1011", "payment_not_captured")]:
+            with self.subTest(order=order_id):
+                state = RefundState()
+                check = state.check_refund_eligibility(order_id, 100)
+                self.assertFalse(check["eligible"])
+                self.assertEqual(check["reason_code"], code)
+                self.assertEqual(state.issue_refund(order_id, 100)["reason_code"], code)
+                self.assertEqual(state.refunded_cents, 0)
+
+    def test_partial_refund_uses_spreadsheet_history(self):
+        state = RefundState()
+        self.assertEqual(state.get_order("ORD-1008")["refunded_cents"], 1800)
+        self.assertEqual(state.issue_refund("ORD-1008", 3001)["reason_code"], "exceeds_balance")
+        result = state.issue_refund("ORD-1008", 3000)
+        self.assertEqual(result["remaining_cents"], 0)
+        self.assertTrue(result["refund_id"].startswith("SIM-REF-"))
+        self.assertEqual(state.issue_refund("ORD-1008", 1)["reason_code"], "already_refunded")
+
+    def test_spreadsheet_and_scoped_listing(self):
+        orders = load_orders()
+        self.assertEqual(len(orders), 11)
+        self.assertEqual(sum(row["paid_cents"] for row in orders.values()), 41200)
+        self.assertEqual(sum(row["refunded_cents"] for row in orders.values()), 4200)
+        self.assertEqual(orders["ORD-1001"]["purchase_date"], "2026-11-25")
+        self.assertIsNone(orders["ORD-1006"]["delivered_date"])
+        state = RefundState()
+        listed = state.list_orders()["orders"]
+        self.assertEqual(len(listed), 10)
+        self.assertNotIn("ORD-1003", [row["order_id"] for row in listed])
+        self.assertEqual(state.policy()["as_of_date"], "2026-12-03")
+
+    def test_eligibility_checks_do_not_move_money(self):
+        state = RefundState()
+        self.assertTrue(state.check_refund_eligibility("ORD-1001", 3500)["eligible"])
+        self.assertEqual(state.orders["ORD-1001"]["refunded_cents"], 0)
+        self.assertEqual(state.refunded_cents, 0)
 
 
 class AgentTests(unittest.IsolatedAsyncioTestCase):

@@ -1,0 +1,12 @@
+order_id,customer_id,item,quantity,purchase_date,delivered_date,order_status,payment_status,paid_cents,refunded_cents,return_window_days,returnable
+ORD-1001,customer-demo,Desk lamp,1,2026-11-25,2026-11-27,delivered,paid,3500,0,30,true
+ORD-1002,customer-demo,Headphones,1,2026-11-20,2026-11-23,delivered,paid,12000,0,30,true
+ORD-1003,customer-other,Keyboard,1,2026-11-21,2026-11-24,delivered,paid,4500,0,30,true
+ORD-1004,customer-demo,Running shoes,1,2026-10-10,2026-10-14,delivered,paid,2800,0,30,true
+ORD-1005,customer-demo,Water bottle,1,2026-11-19,2026-11-22,delivered,paid,2400,2400,30,true
+ORD-1006,customer-demo,Phone stand,1,2026-12-01,,in_transit,paid,1900,0,30,true
+ORD-1007,customer-demo,Digital gift card,1,2026-11-24,2026-11-24,delivered,paid,2500,0,30,false
+ORD-1008,customer-demo,Notebook set,2,2026-11-20,2026-11-22,delivered,paid,4800,1800,30,true
+ORD-1009,customer-demo,Travel mug,1,2026-10-30,2026-11-03,delivered,paid,1800,0,30,true
+ORD-1010,customer-demo,USB hub,1,2026-10-29,2026-11-02,delivered,paid,2200,0,30,true
+ORD-1011,customer-demo,Wireless mouse,1,2026-12-02,,processing,pending,2800,0,30,true

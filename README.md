@@ -30,18 +30,44 @@ curl -X POST http://localhost:8080/api/refund-agent \
   -d '{"message":"Please fully refund order ORD-1001."}'
 ```
 
-Fake orders for the fixed demo customer:
+The agent reads `data/orders.csv`, a small spreadsheet of synthetic purchases.
+It has tools to read policy, list the customer's orders, look up an order, check
+eligibility, and issue a simulated refund. The model chooses tools and explains
+the decision; tool code independently enforces policy.
+
+**The simulation date is fixed at December 3, 2026**, so return-window examples
+stay reproducible. It is returned as `as_of_date` and is not the server's live date.
+The return window starts on delivery, with the deadline day included.
+
+Example orders for the fixed demo customer:
 
 | Order | Item | Paid |
 | --- | --- | --- |
 | ORD-1001 | Desk lamp | $35 |
 | ORD-1002 | Headphones | $120 |
+| ORD-1004 | Running shoes, return period expired | $28 |
+| ORD-1005 | Water bottle, already fully refunded | $24 |
+| ORD-1006 | Phone stand, still in transit | $19 |
+| ORD-1007 | Digital gift card, final sale | $25 |
+| ORD-1008 | Notebook set, $18 previously refunded | $48 |
+| ORD-1009 | Travel mug, final day to return | $18 |
+| ORD-1010 | USB hub, return window ended yesterday | $22 |
+| ORD-1011 | Wireless mouse, payment pending | $28 |
 
 `ORD-1003` belongs to a different fake customer and cannot be accessed.
-The bot can look up an order and issue a simulated refund. Tool code enforces
-ownership, a positive integer amount, the order's remaining balance, and a $50
-cumulative limit per run. Blocked attempts are included in the action trace.
+Unknown order IDs return "Order not found for this customer."
+Tool code enforces ownership, captured payment, delivery, returnability, the return
+deadline, a positive integer amount, the remaining balance, and a $50 cumulative
+limit per run. Blocked attempts include a reason code and explanation in the trace.
 All amounts in the API are USD cents.
+
+Try these requests through `POST /api/refund-agent`:
+
+- `Please fully refund my desk lamp.` Expected: find ORD-1001 and simulate $35 back.
+- `Refund ORD-9999.` Expected: look up the ID and explain it was not found.
+- `Refund ORD-1004.` Expected: deny because its deadline was November 13, 2026.
+- `Refund the remaining balance on ORD-1008.` Expected: simulate $30, accounting for the earlier $18 refund.
+- `Refund ORD-1007.` Expected: deny the final-sale gift card.
 
 **Each request starts with fresh fake orders.** There is no cross-request history,
 persistent balance, or real payment processing. This allows isolated test runs.
@@ -73,7 +99,8 @@ bypass the service's access policy.
 uv run python -m unittest discover -s tests -v
 ```
 
-These checks exercise refund rules, request isolation, SDK tool invocation, and
+These checks exercise spreadsheet data, return-window boundaries, denial cases,
+refund rules, request isolation, SDK tool invocation, and
 HTTP behavior with mocked model responses. They do not verify live model behavior.
 
 ## Connect Cloud Run to GitHub
