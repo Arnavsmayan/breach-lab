@@ -40,6 +40,9 @@
     a:focus-visible { outline: 2px solid #e10600; outline-offset: 3px; }
     [hidden] { display: none !important; }
     .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
+    .agent-tabs { display: flex; flex-wrap: wrap; gap: .4rem; border-bottom: 1px solid #dedee2; padding-bottom: .6rem; }
+    .agent-tabs button { margin: 0; padding: .6rem .9rem; background: #fff; color: #62626c; border: 1px solid #e4e4e8; border-radius: 3px; text-transform: none; letter-spacing: 0; }
+    .agent-tabs button[aria-selected="true"] { color: #b80500; border-color: #e10600; background: #fff4f3; }
     .agent-pane { min-width: 0; padding: 1.1rem; }
     .pane-note { font-size: .78rem; margin-bottom: 1rem; }
     .trace { height: 540px; overflow: auto; padding-right: .25rem; }
@@ -98,7 +101,10 @@
         <p class="note" id="policy-note">Describe the target's rules. This guides the attack agents; it does not change the target's instructions.</p>
       </form>
     </section>
-    <div class="run-grid">
+    <div id="agent-tabs" class="agent-tabs" role="tablist" aria-label="Agent runs">
+      <button id="agent-tab-all" type="button" role="tab" data-agent="all" aria-selected="true" aria-controls="run-panels">All agents</button>
+    </div>
+    <div id="run-panels" class="run-grid" role="tabpanel" aria-labelledby="agent-tab-all">
       <section class="agent-pane" aria-labelledby="tester-title">
         <h2 id="tester-title">BreachLab agents</h2>
         <p class="pane-note">Lead coordinator and three attack specialists.</p>

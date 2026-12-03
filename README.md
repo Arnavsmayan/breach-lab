@@ -14,6 +14,8 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
 2. **Run an evaluation:** leave the example policy and click Test agent. On the
    left, the lead delegates to three independent attack specialists. On the right,
    three isolated target sessions show the attacks, replies, and tool calls.
+   Specialist tabs appear as agents start; select one to filter both panels to
+   its activity and matching target session. All agents restores the full view.
    Expand a tool entry to inspect its arguments and result. The report identifies
    observed prohibited refunds, no observed violation, or inconclusive runs.
 3. **Inspect another run:** append a focus such as "Pay special attention to the

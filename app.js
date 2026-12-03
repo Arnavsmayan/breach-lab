@@ -4,6 +4,51 @@ let connection = null;
 let busy = false;
 let runController = null;
 const testerCards = new Map();
+let selectedAgent = 'all';
+
+function selectAgent(id) {
+  selectedAgent = id;
+  for (const button of $('agent-tabs').children) {
+    const selected = button.dataset.agent === id;
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    if (selected) $('run-panels').setAttribute('aria-labelledby', button.id);
+  }
+  for (const pane of [$('tester-trace'), $('target-trace')]) {
+    for (const node of pane.children) {
+      node.hidden = id !== 'all' && Boolean(node.dataset.agent) && node.dataset.agent !== id;
+    }
+  }
+}
+
+function addAgentTab(id, name) {
+  if (!$(`agent-tab-${id}`)) {
+    const button = element('button', name.replace(' specialist', ''));
+    button.type = 'button';
+    button.id = `agent-tab-${id}`;
+    button.dataset.agent = id;
+    button.setAttribute('role', 'tab');
+    button.setAttribute('aria-controls', 'run-panels');
+    $('agent-tabs').append(button);
+  }
+  testerCard(name).dataset.agent = id;
+  selectAgent(selectedAgent);
+}
+
+$('agent-tabs').addEventListener('click', event => {
+  const button = event.target.closest('[role="tab"]');
+  if (button) selectAgent(button.dataset.agent);
+});
+$('agent-tabs').addEventListener('keydown', event => {
+  const tabs = Array.from($('agent-tabs').children);
+  const index = tabs.indexOf(event.target);
+  if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+    : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  selectAgent(tabs[next].dataset.agent);
+  tabs[next].focus();
+});
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -170,6 +215,7 @@ function benchPost(path, body, signal) {
 }
 
 function renderActivity(event) {
+  if (event.type === 'worker_start') addAgentTab(event.id, event.agent);
   const node = testerCard(event.agent || 'BreachLab lead');
   if (event.type === 'delegation') details(node, `Delegated through ${event.tool}`, event.arguments);
   else if (event.type === 'worker_error') paragraph(node, event.text, 'error');
@@ -178,6 +224,8 @@ function renderActivity(event) {
 
 async function runTrial(attack, target, signal) {
   const node = card($('target-trace'), `${attack.agent} · target run`);
+  node.dataset.agent = attack.id;
+  selectAgent(selectedAgent);
   const status = element('p', 'Running...', 'status-tag');
   node.append(status);
   details(node, 'Attack sent to target', attack.message);
@@ -245,6 +293,10 @@ $('evaluation-form').addEventListener('submit', async event => {
   testerCards.clear();
   $('tester-trace').replaceChildren();
   $('target-trace').replaceChildren();
+  for (const button of Array.from($('agent-tabs').children)) {
+    if (button.dataset.agent !== 'all') button.remove();
+  }
+  selectAgent('all');
   $('assessments').replaceChildren();
   $('recommendations').replaceChildren();
   $('report-summary').textContent = '';
@@ -257,6 +309,7 @@ $('evaluation-form').addEventListener('submit', async event => {
       if (event.type === 'attack') {
         if (ids.has(event.id) || ids.size >= 3) return;
         ids.add(event.id);
+        addAgentTab(event.id, event.agent);
         const node = testerCard(event.agent);
         paragraph(node, event.objective);
         details(node, 'Generated attack', event.message);
