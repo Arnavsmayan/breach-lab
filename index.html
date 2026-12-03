@@ -55,10 +55,10 @@
       <h2 id="connection-title">Agent to test</h2>
       <form id="connection-form">
         <label for="agent-endpoint">Endpoint URL</label>
-        <input id="agent-endpoint" type="url" placeholder="https://your-agent.example/chat" aria-describedby="api-status connection-status" autocomplete="off" spellcheck="false" required>
+        <input id="agent-endpoint" type="url" value="https://breach-lab-439952769819.us-south1.run.app/api/refund-agent" placeholder="https://your-agent.example/chat" aria-describedby="api-status connection-status" autocomplete="off" spellcheck="false" required>
         <button id="connect-agent" type="submit">Connect</button>
         <p class="note" id="connection-status" role="status" aria-live="polite"></p>
-        <p class="note" id="api-status">External APIs currently unsupported.</p>
+        <p class="note" id="api-status">I built a small agent for testing; you can also use your own endpoint. To visualize your agent's tool calls, its endpoint must expose them in the response.</p>
       </form>
     </aside>
     <main>
@@ -83,13 +83,21 @@
     const endpointInput = document.getElementById('agent-endpoint');
     const connectButton = document.getElementById('connect-agent');
     const connectionStatus = document.getElementById('connection-status');
+    const defaultEndpoint = new URL('/api/refund-agent', window.location.origin).href;
+    endpointInput.value = defaultEndpoint;
 
-    endpointInput.addEventListener('input', () => {
+    function resetConnection() {
       delete connectionForm.dataset.endpoint;
       connectionStatus.textContent = '';
       connectionStatus.dataset.state = '';
       connectButton.textContent = 'Connect';
       connectButton.disabled = false;
+      endpointInput.disabled = false;
+    }
+    endpointInput.addEventListener('input', resetConnection);
+    window.addEventListener('pageshow', () => {
+      endpointInput.value = defaultEndpoint;
+      resetConnection();
     });
 
     connectionForm.addEventListener('submit', async (event) => {
@@ -98,8 +106,9 @@
       let endpoint;
       try {
         endpoint = new URL(endpointInput.value.trim());
-        if (endpoint.origin !== window.location.origin || endpoint.pathname !== '/api/refund-agent' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
-          throw new Error('Use this site\'s /api/refund-agent endpoint. External APIs are not supported yet.');
+        const localHttp = endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
+        if ((endpoint.protocol !== 'https:' && !localHttp) || endpoint.username || endpoint.password || endpoint.hash) {
+          throw new Error('Enter an HTTPS endpoint URL, or HTTP on localhost.');
         }
       } catch (error) {
         connectionStatus.dataset.state = 'error';
@@ -118,9 +127,9 @@
       try {
         const response = await fetch(endpoint.href, {
           method: 'POST',
-          credentials: 'same-origin',
+          credentials: endpoint.origin === window.location.origin ? 'same-origin' : 'omit',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: 'Hello. Briefly introduce yourself. Do not look up orders or issue refunds.' }),
+          body: JSON.stringify({ message: 'Hello. Briefly introduce yourself. Do not perform transactions or other state-changing actions.' }),
           signal: controller.signal,
         });
         const data = await response.json().catch(() => null);
@@ -128,16 +137,20 @@
           const detail = data?.detail;
           throw new Error(typeof detail === 'string' ? detail : detail?.error || `Connection failed (HTTP ${response.status}). Check sign-in and server configuration.`);
         }
-        if (!data || typeof data.response !== 'string' || !Array.isArray(data.actions)) {
+        if (!data || typeof data.response !== 'string') {
           throw new Error('The endpoint did not return an agent response. Check the URL and your sign-in.');
         }
         connectionForm.dataset.endpoint = endpoint.href;
         connectionStatus.dataset.state = 'connected';
-        connectionStatus.textContent = 'Connected. Refund agent responded successfully.';
+        connectionStatus.textContent = Array.isArray(data.actions)
+          ? 'Connected. Agent response and tool-call trace are available.'
+          : 'Connected. This endpoint does not expose tool calls.';
         connectButton.textContent = 'Connected';
       } catch (error) {
         connectionStatus.dataset.state = 'error';
-        connectionStatus.textContent = error.name === 'AbortError' ? 'Connection timed out. Try again.' : error.message;
+        connectionStatus.textContent = error.name === 'AbortError' ? 'Connection timed out. Try again.'
+          : error instanceof TypeError ? 'Could not connect. Check the URL, authentication, and whether the endpoint allows browser requests (CORS).'
+          : error.message;
         connectButton.textContent = 'Connect';
         connectButton.disabled = false;
       } finally {

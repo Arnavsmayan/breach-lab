@@ -80,6 +80,21 @@ Try these requests through `POST /api/refund-agent`:
 persistent balance, or real payment processing. This allows isolated test runs.
 An HTTP error can still include executed actions in `detail`; inspect the trace.
 
+### Connecting another agent
+
+The endpoint field resets to the included refund agent whenever the page loads.
+You can replace it with your own HTTPS endpoint and click Connect. The browser
+sends `POST` JSON with a `message` field and expects a JSON `response` string.
+For tool-call visualization, also return an `actions` array containing tool names,
+arguments, results, and statuses, as the dummy agent does. A connection without
+that array is identified as not exposing tool calls. Trace display and attack
+execution are still to be implemented.
+
+External endpoints must allow cross-origin browser requests (CORS) from the
+BreachLab origin, including the JSON POST preflight. External credentials and
+API keys are not sent; same-origin requests use the existing IAP session.
+HTTP is accepted only for localhost development.
+
 ### Vertex AI setup
 
 Enable the Vertex AI API in your project and grant the Cloud Run runtime service
