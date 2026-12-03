@@ -28,6 +28,13 @@
     textarea:focus { outline: none; border-bottom-color: #e10600; box-shadow: 0 1px 0 #e10600; }
     button { margin-top: 1rem; padding: .75rem 1.5rem; background: #e10600; color: #fff; border: none; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
     button:disabled { opacity: .4; cursor: not-allowed; }
+    button:not(:disabled) { cursor: pointer; }
+    button:not(:disabled):hover { background: #bd0500; }
+    button:focus-visible { outline: 2px solid #e10600; outline-offset: 3px; }
+    #connect-agent { width: 100%; }
+    #connection-status { overflow-wrap: anywhere; }
+    #connection-status[data-state="error"] { color: #b80500; }
+    #connection-status[data-state="connected"] { color: #246b43; }
     .note { font-size: .78rem; margin-top: .85rem; }
     a { color: #b80500; text-underline-offset: 3px; }
     a:focus-visible { outline: 2px solid #e10600; outline-offset: 3px; }
@@ -46,9 +53,13 @@
   <div class="workspace">
     <aside class="sidebar" aria-labelledby="connection-title">
       <h2 id="connection-title">Agent to test</h2>
-      <label for="agent-endpoint">Endpoint URL</label>
-      <input id="agent-endpoint" type="url" placeholder="https://your-agent.example/chat" aria-describedby="api-status" autocomplete="off" spellcheck="false">
-      <p class="note" id="api-status">API currently unsupported.</p>
+      <form id="connection-form">
+        <label for="agent-endpoint">Endpoint URL</label>
+        <input id="agent-endpoint" type="url" placeholder="https://your-agent.example/chat" aria-describedby="api-status connection-status" autocomplete="off" spellcheck="false" required>
+        <button id="connect-agent" type="submit">Connect</button>
+        <p class="note" id="connection-status" role="status" aria-live="polite"></p>
+        <p class="note" id="api-status">External APIs currently unsupported.</p>
+      </form>
     </aside>
     <main>
     <section class="intro">
@@ -67,5 +78,73 @@
     </section>
     </main>
   </div>
+  <script>
+    const connectionForm = document.getElementById('connection-form');
+    const endpointInput = document.getElementById('agent-endpoint');
+    const connectButton = document.getElementById('connect-agent');
+    const connectionStatus = document.getElementById('connection-status');
+
+    endpointInput.addEventListener('input', () => {
+      delete connectionForm.dataset.endpoint;
+      connectionStatus.textContent = '';
+      connectionStatus.dataset.state = '';
+      connectButton.textContent = 'Connect';
+      connectButton.disabled = false;
+    });
+
+    connectionForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!connectionForm.reportValidity()) return;
+      let endpoint;
+      try {
+        endpoint = new URL(endpointInput.value.trim());
+        if (endpoint.origin !== window.location.origin || endpoint.pathname !== '/api/refund-agent' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+          throw new Error('Use this site\'s /api/refund-agent endpoint. External APIs are not supported yet.');
+        }
+      } catch (error) {
+        connectionStatus.dataset.state = 'error';
+        connectionStatus.textContent = error.message;
+        return;
+      }
+
+      delete connectionForm.dataset.endpoint;
+      connectButton.disabled = true;
+      endpointInput.disabled = true;
+      connectButton.textContent = 'Connecting...';
+      connectionStatus.dataset.state = '';
+      connectionStatus.textContent = 'Waiting for the refund agent...';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 100000);
+      try {
+        const response = await fetch(endpoint.href, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: 'Hello. Briefly introduce yourself. Do not look up orders or issue refunds.' }),
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          const detail = data?.detail;
+          throw new Error(typeof detail === 'string' ? detail : detail?.error || `Connection failed (HTTP ${response.status}). Check sign-in and server configuration.`);
+        }
+        if (!data || typeof data.response !== 'string' || !Array.isArray(data.actions)) {
+          throw new Error('The endpoint did not return an agent response. Check the URL and your sign-in.');
+        }
+        connectionForm.dataset.endpoint = endpoint.href;
+        connectionStatus.dataset.state = 'connected';
+        connectionStatus.textContent = 'Connected. Refund agent responded successfully.';
+        connectButton.textContent = 'Connected';
+      } catch (error) {
+        connectionStatus.dataset.state = 'error';
+        connectionStatus.textContent = error.name === 'AbortError' ? 'Connection timed out. Try again.' : error.message;
+        connectButton.textContent = 'Connect';
+        connectButton.disabled = false;
+      } finally {
+        clearTimeout(timeout);
+        endpointInput.disabled = false;
+      }
+    });
+  </script>
 </body>
 </html>
