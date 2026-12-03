@@ -15,7 +15,7 @@ uv run app.py
 ```
 
 Open http://localhost:8080. Set `PORT` to use another port.
-The landing page and health endpoint need no credentials. The refund bot uses
+The landing page needs no model credentials. The refund bot uses
 the Agents SDK with Gemini on Vertex AI, following the earlier class projects.
 
 ## Refund bot API
@@ -65,7 +65,7 @@ For local use, copy `.env.example` to `.env` and run
 `gcloud auth application-default login` before starting the app.
 
 With IAP enabled, the caller must authenticate through IAP; the endpoint does not
-bypass the service's access policy. `/docs` can be used to send a request after login.
+bypass the service's access policy.
 
 ### Checks
 
@@ -92,8 +92,7 @@ for Python buildpack deployments, following the earlier class projects.
 ## Deployment checks
 
 - `/` serves the landing page.
-- `/health` returns `{"status":"ok","service":"breach-lab"}`.
-- `/docs` serves the FastAPI documentation.
+- `POST /api/refund-agent` runs the simulated refund bot.
 
 ## Before final submission
 

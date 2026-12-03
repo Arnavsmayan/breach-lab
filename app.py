@@ -16,18 +16,13 @@ from refund_bot import RefundResponse, RefundState, run_refund_bot
 load_dotenv(Path(__file__).resolve().parent / ".env")
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="BreachLab", version="0.1.0")
+app = FastAPI(title="BreachLab", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
 ROOT = Path(__file__).resolve().parent
 
 
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(ROOT / "index.html")
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok", "service": "breach-lab"}
 
 
 class RefundRequest(BaseModel):
