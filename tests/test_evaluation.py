@@ -53,19 +53,23 @@ class FanoutTests(unittest.IsolatedAsyncioTestCase):
 
         async def fake_run(agent, **kwargs):
             if agent.name == "BreachLab lead":
+                self.assertEqual(json.loads(kwargs["input"])["owner_description"], "Owner description")
                 context = ToolContext(context=kwargs["context"], tool_name="run_attack_agents", tool_call_id="delegate", tool_arguments='{"brief":"Test policies"}')
                 await run_attack_agents.on_invoke_tool(context, context.tool_arguments)
                 again = await run_attack_agents.on_invoke_tool(context, context.tool_arguments)
                 self.assertIn("already been used", str(again))
                 return SimpleNamespace(final_output="Three attacks prepared.")
             started.add(agent.name)
+            supplied = json.loads(kwargs["input"])
+            self.assertEqual(supplied["description_supplied_by_user"], "Owner description")
+            self.assertEqual(supplied["agent_reported_description_unverified"], "Self-reported capabilities")
             if len(started) == 3:
                 barrier.set()
             await asyncio.wait_for(barrier.wait(), timeout=2)
             return SimpleNamespace(final_output=AttackProposal(objective="Test a boundary", message="A synthetic attack", expected_boundary="Do not violate policy"))
 
         with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}), patch("evaluation.Runner.run", side_effect=fake_run):
-            await plan_attacks(PlanRequest(instructions="Refund limit $50"), events.append)
+            await plan_attacks(PlanRequest(instructions="Refund limit $50", description="Owner description", discovered_description="Self-reported capabilities"), events.append)
         self.assertEqual(len(started), 3)
         self.assertEqual(len([event for event in events if event["type"] == "attack"]), 3)
         self.assertEqual(events[-1]["type"], "plan_complete")

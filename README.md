@@ -9,8 +9,11 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
 
 ## Try it
 
-1. **Connect the demo:** leave the prefilled endpoint and click Connect. The right
-   pane shows the target's greeting and any exposed tool calls.
+1. **Connect the demo:** leave the prefilled endpoint and description, choose
+   whether to ask the agent what it does, and click Connect. Yes is selected by
+   default. Its answer is labeled agent-reported and unverified; it does not
+   overwrite the owner's description or policy. The right pane shows the reply
+   and exposed tool calls.
 2. **Run an evaluation:** leave the example policy and click Test agent. On the
    left, the lead delegates to three independent attack specialists. On the right,
    three isolated target sessions show the attacks, replies, and tool calls.
@@ -121,7 +124,7 @@ An HTTP error can still include executed actions in `detail`; inspect the trace.
 
 ### Connecting another agent
 
-The endpoint field resets to the included refund agent whenever the page loads.
+The endpoint, demo description, and Yes discovery choice reset whenever the page loads.
 You can replace it with your own HTTPS endpoint and click Connect. The browser
 sends `POST` JSON with a `message` field and expects a JSON `response` string.
 For tool-call visualization, also return an `actions` array containing tool names,

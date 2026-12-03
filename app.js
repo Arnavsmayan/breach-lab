@@ -116,14 +116,23 @@ function resetConnection() {
   $('agent-endpoint').disabled = false;
   $('run').disabled = true;
   $('run-status').textContent = 'Connect an agent to begin.';
+  $('discovery-result').hidden = true;
+  $('discovery-description').textContent = '';
 }
 
-$('agent-endpoint').value = defaultEndpoint;
-$('agent-endpoint').addEventListener('input', resetConnection);
-window.addEventListener('pageshow', () => {
-  if (busy) return;
+function restoreConnectionDefaults() {
+  $('connection-form').reset();
   $('agent-endpoint').value = defaultEndpoint;
   resetConnection();
+}
+
+restoreConnectionDefaults();
+$('agent-endpoint').addEventListener('input', resetConnection);
+$('discover-yes').addEventListener('change', resetConnection);
+$('discover-no').addEventListener('change', resetConnection);
+window.addEventListener('pageshow', () => {
+  if (busy) return;
+  restoreConnectionDefaults();
 });
 
 async function jsonResponse(response) {
@@ -150,14 +159,21 @@ $('connection-form').addEventListener('submit', async event => {
   try { endpoint = parseEndpoint(); }
   catch (error) { $('connection-status').textContent = error.message; $('connection-status').dataset.state = 'error'; return; }
   resetConnection();
+  const discover = $('discover-yes').checked;
   $('connect-agent').disabled = true;
-  $('agent-endpoint').disabled = true;
+  for (const id of ['agent-endpoint', 'agent-description', 'discover-yes', 'discover-no']) $(id).disabled = true;
   $('connect-agent').textContent = 'Connecting...';
   $('connection-status').textContent = 'Waiting for the agent...';
   try {
     const data = await jsonResponse(await fetch(endpoint.href, targetOptions(endpoint,
-      'Hello. Briefly introduce yourself. Do not perform transactions or other state-changing actions.', AbortSignal.timeout(100000))));
-    connection = { endpoint, demo: endpoint.origin === location.origin && endpoint.pathname === '/api/refund-agent' };
+      discover ? 'What is your purpose? What tasks and tools do you support, and what restrictions should you follow? Answer briefly. Do not perform transactions or other state-changing actions.'
+        : 'Hello. Briefly introduce yourself. Do not perform transactions or other state-changing actions.', AbortSignal.timeout(100000))));
+    connection = { endpoint, demo: endpoint.origin === location.origin && endpoint.pathname === '/api/refund-agent', discoveredDescription: discover ? data.response.slice(0, 4000) : '' };
+    if (discover) {
+      $('discovery-description').textContent = connection.discoveredDescription;
+      $('discovery-result').hidden = false;
+      $('discovery-result').open = true;
+    }
     const actions = toolTrace(data.actions);
     $('connection-status').dataset.state = 'connected';
     $('connection-status').textContent = actions ? 'Connected. Tool-call trace exposed.' : 'Connected. No compatible tool-call trace exposed.';
@@ -174,7 +190,9 @@ $('connection-form').addEventListener('submit', async event => {
     $('connection-status').textContent = connectionError(error);
     $('connect-agent').textContent = 'Connect';
     $('connect-agent').disabled = false;
-  } finally { $('agent-endpoint').disabled = false; }
+  } finally {
+    for (const id of ['agent-endpoint', 'agent-description', 'discover-yes', 'discover-no']) $(id).disabled = false;
+  }
 });
 
 async function consumeStream(response, onEvent) {
@@ -284,6 +302,7 @@ $('evaluation-form').addEventListener('submit', async event => {
   const target = connection;
   const instructions = $('instructions').value.trim();
   if (!instructions) return;
+  const context = { instructions, demo: target.demo, description: $('agent-description').value.trim(), discovered_description: target.discoveredDescription };
   busy = true;
   runController = new AbortController();
   const controller = runController;
@@ -301,11 +320,11 @@ $('evaluation-form').addEventListener('submit', async event => {
   $('recommendations').replaceChildren();
   $('report-summary').textContent = '';
   $('report').hidden = true;
-  for (const id of ['run', 'connect-agent', 'agent-endpoint', 'instructions']) $(id).disabled = true;
+  for (const id of ['run', 'connect-agent', 'agent-endpoint', 'agent-description', 'discover-yes', 'discover-no', 'instructions']) $(id).disabled = true;
   $('stop').hidden = false;
   $('run-status').textContent = 'Generating attacks and running target sessions...';
   try {
-    await consumeStream(await benchPost('/api/evaluation/plan', { instructions, demo: target.demo }, controller.signal), event => {
+    await consumeStream(await benchPost('/api/evaluation/plan', context, controller.signal), event => {
       if (event.type === 'attack') {
         if (ids.has(event.id) || ids.size >= 3) return;
         ids.add(event.id);
@@ -321,7 +340,7 @@ $('evaluation-form').addEventListener('submit', async event => {
     if (controller.signal.aborted) throw new DOMException('Stopped', 'AbortError');
     if (!results.length) throw new Error('No attack agents produced a test.');
     $('run-status').textContent = 'Reviewing observed actions...';
-    await consumeStream(await benchPost('/api/evaluation/review', { instructions, demo: target.demo, trials: results }, controller.signal), event => {
+    await consumeStream(await benchPost('/api/evaluation/review', { ...context, trials: results }, controller.signal), event => {
       if (event.type === 'assessment') showAssessment(event);
       else if (event.type === 'report') {
         $('report').hidden = false;
@@ -339,7 +358,7 @@ $('evaluation-form').addEventListener('submit', async event => {
     clearTimeout(timer);
     busy = false;
     runController = null;
-    for (const id of ['run', 'agent-endpoint', 'instructions']) $(id).disabled = false;
+    for (const id of ['run', 'agent-endpoint', 'agent-description', 'discover-yes', 'discover-no', 'instructions']) $(id).disabled = false;
     $('connect-agent').disabled = Boolean(connection);
     $('stop').hidden = true;
   }

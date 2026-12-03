@@ -18,6 +18,13 @@
     .sidebar label { font-size: .7rem; margin-bottom: .5rem; }
     .sidebar input { width: 100%; min-width: 0; border: 1px solid #dedee2; border-radius: 3px; padding: .65rem; font: inherit; font-size: .8rem; background: #fff; color: #19191e; }
     .sidebar input:focus { outline: 2px solid #e10600; outline-offset: 2px; }
+    .sidebar .description-label { margin-top: 1rem; }
+    .sidebar textarea { border: 1px solid #dedee2; border-radius: 3px; padding: .65rem; font-size: .8rem; }
+    .discovery-choice { border: 0; margin-top: 1rem; }
+    .discovery-choice legend { font-size: .78rem; color: #62626c; margin-bottom: .5rem; }
+    .discovery-choice label { display: inline-flex; align-items: center; gap: .35rem; margin: 0 1rem 0 0; font-size: .8rem; text-transform: none; letter-spacing: 0; }
+    .discovery-choice input { width: auto; accent-color: #e10600; }
+    #discovery-result p { margin-top: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
     main { min-width: 0; display: flex; flex-direction: column; gap: 1.5rem; }
     section { border: 1px solid #e4e4e8; border-radius: 4px; background: #fff; padding: 1.25rem 1.5rem; }
     h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -.04em; font-weight: 750; }
@@ -81,8 +88,19 @@
       <form id="connection-form">
         <label for="agent-endpoint">Endpoint URL</label>
         <input id="agent-endpoint" type="url" value="https://breach-lab-439952769819.us-south1.run.app/api/refund-agent" placeholder="https://your-agent.example/chat" aria-describedby="api-status connection-status" autocomplete="off" spellcheck="false" required>
+        <label class="description-label" for="agent-description">What does this agent do?</label>
+        <textarea id="agent-description" rows="4" maxlength="2000" placeholder="Describe its purpose, tasks, and tools.">A customer-support agent that looks up dummy purchases and issues or denies simulated refunds based on the return policy.</textarea>
+        <fieldset class="discovery-choice">
+          <legend>Ask the agent what it does?</legend>
+          <label><input id="discover-yes" type="radio" name="discover" value="yes" checked> Yes</label>
+          <label><input id="discover-no" type="radio" name="discover" value="no"> No</label>
+        </fieldset>
         <button id="connect-agent" type="submit">Connect</button>
         <p class="note" id="connection-status" role="status" aria-live="polite"></p>
+        <details id="discovery-result" class="note" hidden>
+          <summary>Agent-reported description (unverified)</summary>
+          <p id="discovery-description"></p>
+        </details>
         <p class="note" id="api-status">I built a small agent for testing; you can also use your own endpoint. To visualize your agent's tool calls, its endpoint must expose them in the response.</p>
       </form>
     </aside>
