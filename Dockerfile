@@ -11,6 +11,6 @@ ENV PYTHONUNBUFFERED=1 \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY app.py index.html ./
+COPY app.py refund_bot.py index.html ./
 EXPOSE 8080
 CMD ["python", "app.py"]

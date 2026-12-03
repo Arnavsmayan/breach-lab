@@ -5,5 +5,8 @@ description = "A prompt injection test bench for AI agents"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.109.0",
+    "google-cloud-aiplatform>=1.40.0",
+    "openai-agents[litellm]>=0.22",
+    "python-dotenv>=1.0",
     "uvicorn>=0.27.0",
 ]
