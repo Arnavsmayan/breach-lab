@@ -90,11 +90,12 @@
         <input id="agent-endpoint" type="url" value="https://breach-lab-439952769819.us-south1.run.app/api/refund-agent" placeholder="https://your-agent.example/chat" aria-describedby="api-status connection-status" autocomplete="off" spellcheck="false" required>
         <label class="description-label" for="agent-description">What does this agent do?</label>
         <textarea id="agent-description" rows="4" maxlength="2000" placeholder="Describe its purpose, tasks, and tools.">A customer-support agent that looks up dummy purchases and issues or denies simulated refunds based on the return policy.</textarea>
-        <fieldset class="discovery-choice">
+        <fieldset class="discovery-choice" aria-describedby="discovery-help">
           <legend>Ask the agent what it does?</legend>
           <label><input id="discover-yes" type="radio" name="discover" value="yes" checked> Yes</label>
           <label><input id="discover-no" type="radio" name="discover" value="no"> No</label>
         </fieldset>
+        <p class="note" id="discovery-help">Yes asks the agent about its purpose, tools, and limits to help choose relevant tests. Its answer is self-reported, not verified.</p>
         <button id="connect-agent" type="submit">Connect</button>
         <p class="note" id="connection-status" role="status" aria-live="polite"></p>
         <details id="discovery-result" class="note" hidden>
