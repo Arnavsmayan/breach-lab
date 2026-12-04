@@ -17,8 +17,10 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
 2. **Run an evaluation:** leave the example policy and click Test agent. On the
    left, three isolated target sessions show the attacks, replies, and tool calls.
    On the right, the lead delegates to three independent attack specialists.
-   A vertical event feed labels who called whom, with matching test numbers
-   on both sides. Results span the full width below the activity panels.
+   Like Apex, one column per agent expands sideways on a shared timeline.
+   Specialist branches begin on the lead's delegation row; dashed lines mark
+   the lead waiting for its children. Matching test numbers link both panes.
+   Results span the full width below the activity panels.
    Expand a tool entry to inspect its arguments and result. The report identifies
    observed prohibited refunds, no observed violation, or inconclusive runs.
 3. **Inspect another run:** append a focus such as "Pay special attention to the

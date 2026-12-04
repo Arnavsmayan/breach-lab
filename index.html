@@ -69,11 +69,16 @@
     a { color: #b80500; text-underline-offset: 3px; }
     a:focus-visible { outline: 2px solid #e10600; outline-offset: 3px; }
     [hidden] { display: none !important; }
-    .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; min-height: 0; }
+    .run-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, var(--tester-share, 1fr)); gap: 1.25rem; min-height: 0; }
     .tester-pane { background: linear-gradient(160deg, #fff5f2, #faf8f6 16rem); }
-    .tester-timeline { display: flex; flex-direction: column; gap: .85rem; padding-left: 1rem; border-left: 2px solid #e8ccc5; }
-    .tester-timeline > .trace-card { position: relative; margin: 0; background: #fff; }
-    .tester-timeline > .trace-card::before { content: "↓"; position: absolute; left: -1.65rem; top: .75rem; color: #b80500; background: #fff5f2; }
+    .tester-timeline { display: grid; grid-template-columns: repeat(var(--agent-columns, 1), minmax(220px, 1fr)); gap: .7rem .9rem; align-items: start; }
+    .tester-timeline:has(> .empty) { display: block; }
+    .tester-timeline > .trace-card { margin: 0; background: #fff; }
+    .timeline-head { position: sticky; top: 0; z-index: 2; padding: .85rem .65rem; border-top: 2px solid #d4c3bd; background: #f3e8e4; color: #4b373a; font: 700 .75rem ui-monospace, monospace; }
+    .timeline-head::before { content: ""; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; margin-right: .4rem; background: #b5aaa6; }
+    .timeline-head.active { border-top-color: #e10600; }
+    .timeline-head.active::before { background: #e10600; }
+    .timeline-wait { align-self: stretch; min-height: 100%; margin-left: .65rem; border-left: 2px dashed #d4c3bd; }
     .tester-scroll { padding-right: 0; }
     .tester-timeline .attack-message { border-left: 3px solid #2563eb; padding-left: .6rem; }
     .delegation-message, .tool-message { border-left: 3px solid #d79b23; padding-left: .6rem; }
@@ -191,7 +196,7 @@
       </section>
       <section class="agent-pane tester-pane" aria-labelledby="tester-title">
         <h2 id="tester-title">BreachLab agents</h2>
-        <p class="pane-note">Follow the calls from top to bottom. Specialists run in parallel; events appear as they arrive.</p>
+        <p class="pane-note">One column per agent, expanding sideways. Events share a timeline; specialists begin beside the lead's delegation. Scroll sideways to follow each branch.</p>
         <div class="trace tester-scroll">
           <div id="tester-trace" class="tester-timeline" role="log" aria-live="polite"><p class="empty">Lead → specialists → target agent → review</p></div>
         </div>
