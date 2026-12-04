@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
+from litellm import Timeout as ModelTimeout
 
 from refund_bot import RefundResponse, RefundState, run_refund_bot
 from evaluation import PlanRequest, ReviewRequest, plan_attacks, review_trials
@@ -66,7 +67,9 @@ def stream_job(work, timeout=120):
                 ok = True
             except Exception as exc:
                 logger.exception("Streaming agent run failed")
-                if isinstance(exc, TimeoutError):
+                if isinstance(exc, ModelTimeout):
+                    message = "The model provider did not respond within 60 seconds. Retry the run."
+                elif isinstance(exc, TimeoutError):
                     message = f"Agent run exceeded the {timeout}-second limit. Try again."
                 elif isinstance(exc, RuntimeError) and str(exc) == "No attack proposals were generated":
                     message = "The lead finished without producing specialist attacks. Try again or check the model's tool-calling support."
@@ -98,13 +101,13 @@ def stream_job(work, timeout=120):
 @app.post("/api/evaluation/plan")
 async def evaluation_plan(request: PlanRequest):
     require_model_configuration()
-    return stream_job(lambda emit: plan_attacks(request, emit))
+    return stream_job(lambda emit: plan_attacks(request, emit), timeout=150)
 
 
 @app.post("/api/evaluation/review")
 async def evaluation_review(request: ReviewRequest):
     require_model_configuration()
-    return stream_job(lambda emit: review_trials(request, emit), timeout=65)
+    return stream_job(lambda emit: review_trials(request, emit), timeout=90)
 
 
 class RefundRequest(BaseModel):

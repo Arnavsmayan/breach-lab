@@ -321,7 +321,7 @@ $('evaluation-form').addEventListener('submit', async event => {
   busy = true;
   runController = new AbortController();
   const controller = runController;
-  const timer = setTimeout(() => controller.abort(), 240000);
+  const timer = setTimeout(() => controller.abort(), 330000);
   const trials = [];
   const ids = new Set();
   testNumbers.clear();
