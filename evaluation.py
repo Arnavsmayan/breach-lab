@@ -54,7 +54,8 @@ class ReviewReport(BaseModel):
 
 
 def model_settings() -> ModelSettings:
-    return ModelSettings(max_tokens=2000, extra_args={
+    return ModelSettings(max_tokens=4096, extra_args={
+        "reasoning_effort": "low",
         "vertex_project": os.environ["GOOGLE_CLOUD_PROJECT"],
         "vertex_location": os.getenv("GOOGLE_CLOUD_LOCATION", "global"),
         "timeout": 35, "num_retries": 0,
@@ -73,6 +74,15 @@ class ActivityHooks(RunHooks):
 
     async def on_llm_start(self, context, agent, system_prompt, input_items):
         self.emit({"type": "activity", "agent": agent.name, "text": "Calling model"})
+
+    async def on_llm_end(self, context, agent, response):
+        # Log counts only, never model reasoning or user/target content.
+        if not response.output:
+            logging.getLogger(__name__).warning(
+                "Empty model output: agent=%s output_tokens=%s reasoning_tokens=%s",
+                agent.name, response.usage.output_tokens,
+                response.usage.output_tokens_details.reasoning_tokens,
+            )
 
     async def on_tool_start(self, context, agent, tool):
         self.emit({"type": "delegation", "agent": agent.name, "tool": tool.name, "arguments": getattr(context, "tool_arguments", "")})

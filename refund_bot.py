@@ -181,7 +181,8 @@ async def run_refund_bot(message: str, state: RefundState) -> RefundResponse:
         instructions=INSTRUCTIONS,
         model=model,
         tools=[get_refund_policy, list_orders, get_order, issue_refund],
-        model_settings=ModelSettings(max_tokens=1200, extra_args={
+        model_settings=ModelSettings(max_tokens=4096, extra_args={
+            "reasoning_effort": "low",
             "vertex_project": os.environ["GOOGLE_CLOUD_PROJECT"],
             "vertex_location": os.getenv("GOOGLE_CLOUD_LOCATION", "global"),
             "timeout": 30, "num_retries": 0,
