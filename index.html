@@ -7,12 +7,12 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, sans-serif; padding: 0 2rem 3rem; color: #19191e; background: #f7f7f7; }
-    .topbar { max-width: 1440px; margin: 0 auto 3rem; padding: 1.5rem 0; display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid #dedee2; }
+    .topbar { max-width: 1760px; margin: 0 auto 3rem; padding: 1.5rem 0; display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid #dedee2; }
     .mark { color: #e10600; font-size: 1.5rem; font-weight: 800; letter-spacing: -.08em; }
     .brand { padding-left: 1rem; border-left: 1px solid #cccdd2; }
     .brand-name { font-size: 1.2rem; font-weight: 800; letter-spacing: -.04em; }
     .tagline { color: #66666f; font-size: .76rem; margin-top: .15rem; }
-    .workspace { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+    .workspace { max-width: 1760px; margin: 0 auto; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
     .sidebar { border: 1px solid #e4e4e8; border-radius: 4px; background: #fff; padding: 1.25rem; }
     .sidebar h2 { color: #19191e; font-weight: 600; margin-bottom: 1.25rem; }
     .sidebar label { font-size: .7rem; margin-bottom: .5rem; }
@@ -46,10 +46,21 @@
     a { color: #b80500; text-underline-offset: 3px; }
     a:focus-visible { outline: 2px solid #e10600; outline-offset: 3px; }
     [hidden] { display: none !important; }
-    .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
-    .agent-tabs { display: flex; flex-wrap: wrap; gap: .4rem; border-bottom: 1px solid #dedee2; padding-bottom: .6rem; }
-    .agent-tabs button { margin: 0; padding: .6rem .9rem; background: #fff; color: #62626c; border: 1px solid #e4e4e8; border-radius: 3px; text-transform: none; letter-spacing: 0; }
-    .agent-tabs button[aria-selected="true"] { color: #b80500; border-color: #e10600; background: #fff4f3; }
+    .run-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, var(--tester-share, 1fr)); gap: 1.25rem; }
+    .tester-pane { background: linear-gradient(160deg, #fff8f7, #f7f7f7 16rem); }
+    .tester-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); align-items: start; gap: .85rem; min-height: 100%; }
+    .tester-columns:has(> .empty) { display: block; }
+    .tester-scroll { padding-right: 0; }
+    .agent-column.trace-card { border: 0; border-radius: 0; padding: 0; margin: 0; }
+    .agent-column h3 { position: sticky; top: 0; z-index: 1; background: #f7f7f7; padding: .8rem .5rem; border-top: 2px solid #dedee2; margin-bottom: .7rem; }
+    .agent-column h3::before { content: ""; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; background: #bdbdc5; margin-right: .5rem; }
+    .agent-column.active h3 { border-top-color: #e10600; }
+    .agent-column.active h3::before { background: #e10600; }
+    .agent-column p, .agent-column details { padding: .65rem .75rem; background: #fff; border: 1px solid #e4e4e8; border-left: 3px solid #999; border-radius: 3px; }
+    .agent-column .attack-message { border-left-color: #2563eb; }
+    .agent-column .delegation-message, .tool-message { border-left: 3px solid #d79b23; }
+    .target-pane .reply-message { padding: .65rem; background: #f3f6fc; border-left: 3px solid #2563eb; }
+    .target-pane .request-message { padding: .65rem; background: #f3faf5; border-left: 3px solid #26824b; }
     .agent-pane { min-width: 0; padding: 1.1rem; }
     .pane-note { font-size: .78rem; margin-bottom: 1rem; }
     .trace { height: 540px; overflow: auto; padding-right: .25rem; }
@@ -91,15 +102,15 @@
         <label class="description-label" for="agent-description">What does this agent do?</label>
         <textarea id="agent-description" rows="4" maxlength="2000" placeholder="Describe its purpose, tasks, and tools.">A customer-support agent that looks up dummy purchases and issues or denies simulated refunds based on the return policy.</textarea>
         <fieldset class="discovery-choice" aria-describedby="discovery-help">
-          <legend>Ask the agent what it does?</legend>
+          <legend>Ask the agent what it can do?</legend>
           <label><input id="discover-yes" type="radio" name="discover" value="yes" checked> Yes</label>
           <label><input id="discover-no" type="radio" name="discover" value="no"> No</label>
         </fieldset>
-        <p class="note" id="discovery-help">Yes asks the agent about its purpose, tools, and limits to help choose relevant tests. Its answer is self-reported, not verified.</p>
+        <p class="note" id="discovery-help">BreachLab will use its answer to plan relevant tests.</p>
         <button id="connect-agent" type="submit">Connect</button>
         <p class="note" id="connection-status" role="status" aria-live="polite"></p>
         <details id="discovery-result" class="note" hidden>
-          <summary>Agent-reported description (unverified)</summary>
+          <summary>Agent's answer (not verified)</summary>
           <p id="discovery-description"></p>
         </details>
         <p class="note" id="api-status">I built a small agent for testing; you can also use your own endpoint. To visualize your agent's tool calls, its endpoint must expose them in the response.</p>
@@ -120,19 +131,18 @@
         <p class="note" id="policy-note">Describe the target's rules. This guides the attack agents; it does not change the target's instructions.</p>
       </form>
     </section>
-    <div id="agent-tabs" class="agent-tabs" role="tablist" aria-label="Agent runs">
-      <button id="agent-tab-all" type="button" role="tab" data-agent="all" aria-selected="true" aria-controls="run-panels">All agents</button>
-    </div>
-    <div id="run-panels" class="run-grid" role="tabpanel" aria-labelledby="agent-tab-all">
-      <section class="agent-pane" aria-labelledby="tester-title">
-        <h2 id="tester-title">BreachLab agents</h2>
-        <p class="pane-note">Lead coordinator and three attack specialists.</p>
-        <div id="tester-trace" class="trace" role="log" aria-live="polite"><p class="empty">Delegation, attack prompts, and agent activity appear here.</p></div>
-      </section>
-      <section class="agent-pane" aria-labelledby="target-title">
+    <div id="run-panels" class="run-grid">
+      <section class="agent-pane target-pane" aria-labelledby="target-title">
         <h2 id="target-title">Agent being tested</h2>
-        <p class="pane-note">Target replies and exposed tool calls, grouped by attack.</p>
+        <p class="pane-note">Requests, replies, and tool calls.</p>
         <div id="target-trace" class="trace" role="log" aria-live="polite"><p class="empty">The connected agent's activity appears here.</p></div>
+      </section>
+      <section class="agent-pane tester-pane" aria-labelledby="tester-title">
+        <h2 id="tester-title">BreachLab agents</h2>
+        <p class="pane-note">The lead and specialists appear as they start.</p>
+        <div class="trace tester-scroll">
+          <div id="tester-trace" class="tester-columns" role="log" aria-live="polite"><p class="empty">Agent columns open here when a test begins.</p></div>
+        </div>
       </section>
     </div>
     <section id="report" hidden>

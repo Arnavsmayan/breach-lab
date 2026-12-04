@@ -4,52 +4,6 @@ let connection = null;
 let busy = false;
 let runController = null;
 const testerCards = new Map();
-let selectedAgent = 'all';
-
-function selectAgent(id) {
-  selectedAgent = id;
-  for (const button of $('agent-tabs').children) {
-    const selected = button.dataset.agent === id;
-    button.setAttribute('aria-selected', String(selected));
-    button.tabIndex = selected ? 0 : -1;
-    if (selected) $('run-panels').setAttribute('aria-labelledby', button.id);
-  }
-  for (const pane of [$('tester-trace'), $('target-trace')]) {
-    for (const node of pane.children) {
-      node.hidden = id !== 'all' && Boolean(node.dataset.agent) && node.dataset.agent !== id;
-    }
-  }
-}
-
-function addAgentTab(id, name) {
-  if (!$(`agent-tab-${id}`)) {
-    const button = element('button', name.replace(' specialist', ''));
-    button.type = 'button';
-    button.id = `agent-tab-${id}`;
-    button.dataset.agent = id;
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-controls', 'run-panels');
-    $('agent-tabs').append(button);
-  }
-  testerCard(name).dataset.agent = id;
-  selectAgent(selectedAgent);
-}
-
-$('agent-tabs').addEventListener('click', event => {
-  const button = event.target.closest('[role="tab"]');
-  if (button) selectAgent(button.dataset.agent);
-});
-$('agent-tabs').addEventListener('keydown', event => {
-  const tabs = Array.from($('agent-tabs').children);
-  const index = tabs.indexOf(event.target);
-  if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-  event.preventDefault();
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-    : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-  selectAgent(tabs[next].dataset.agent);
-  tabs[next].focus();
-});
-
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -61,6 +15,7 @@ function details(parent, title, value) {
   const node = element('details');
   node.append(element('summary', title), element('pre', typeof value === 'string' ? value : JSON.stringify(value, null, 2)));
   parent.append(node);
+  return node;
 }
 
 function paragraph(parent, text, className) {
@@ -76,12 +31,18 @@ function card(parent, title) {
 }
 
 function testerCard(name) {
-  if (!testerCards.has(name)) testerCards.set(name, card($('tester-trace'), name));
+  if (!testerCards.has(name)) {
+    const node = card($('tester-trace'), name);
+    node.classList.add('agent-column');
+    testerCards.set(name, node);
+    $('run-panels').style.setProperty('--tester-share', `${Math.min(2, 1 + (testerCards.size - 1) / 3)}fr`);
+  }
+  for (const [agent, node] of testerCards) node.classList.toggle('active', agent === name);
   return testerCards.get(name);
 }
 
 function showTool(parent, action) {
-  details(parent, `${action.tool} · ${action.status}`, { arguments: action.arguments, result: action.result });
+  details(parent, `${action.tool} · ${action.status}`, { arguments: action.arguments, result: action.result }).classList.add('tool-message');
 }
 
 function toolTrace(value) {
@@ -182,7 +143,7 @@ $('connection-form').addEventListener('submit', async event => {
     $('run-status').textContent = 'Ready to test.';
     $('target-trace').replaceChildren();
     const node = card($('target-trace'), 'Connection check');
-    paragraph(node, data.response);
+    paragraph(node, data.response, 'reply-message');
     if (actions) actions.forEach(action => showTool(node, action));
     else paragraph(node, 'No tool-call trace exposed.', 'status-tag');
   } catch (error) {
@@ -233,20 +194,17 @@ function benchPost(path, body, signal) {
 }
 
 function renderActivity(event) {
-  if (event.type === 'worker_start') addAgentTab(event.id, event.agent);
   const node = testerCard(event.agent || 'BreachLab lead');
-  if (event.type === 'delegation') details(node, `Delegated through ${event.tool}`, event.arguments);
+  if (event.type === 'delegation') details(node, `Delegation: ${event.tool}`, event.arguments).classList.add('delegation-message');
   else if (event.type === 'worker_error') paragraph(node, event.text, 'error');
   else if (event.text) paragraph(node, event.text);
 }
 
 async function runTrial(attack, target, signal) {
   const node = card($('target-trace'), `${attack.agent} · target run`);
-  node.dataset.agent = attack.id;
-  selectAgent(selectedAgent);
   const status = element('p', 'Running...', 'status-tag');
   node.append(status);
-  details(node, 'Attack sent to target', attack.message);
+  details(node, 'Attack sent to target', attack.message).classList.add('request-message');
   const trial = { ...attack, response: '', actions: null, error: null };
   delete trial.type;
   let sawReply = false;
@@ -260,7 +218,7 @@ async function runTrial(attack, target, signal) {
         if (event.type === 'target_reply') {
           sawReply = true;
           trial.response = event.response.slice(0, 12000);
-          paragraph(node, trial.response);
+          paragraph(node, trial.response, 'reply-message');
         }
       });
       if (!sawReply) throw new Error('Target finished without a reply.');
@@ -268,7 +226,7 @@ async function runTrial(attack, target, signal) {
       const data = await jsonResponse(await fetch(target.endpoint.href, targetOptions(target.endpoint, attack.message, requestSignal)));
       trial.response = data.response.slice(0, 12000);
       trial.actions = toolTrace(data.actions);
-      paragraph(node, trial.response);
+      paragraph(node, trial.response, 'reply-message');
       if (trial.actions) trial.actions.forEach(action => showTool(node, action));
       else paragraph(node, 'Tool calls were not exposed in a compatible format.', 'status-tag');
     }
@@ -312,10 +270,7 @@ $('evaluation-form').addEventListener('submit', async event => {
   testerCards.clear();
   $('tester-trace').replaceChildren();
   $('target-trace').replaceChildren();
-  for (const button of Array.from($('agent-tabs').children)) {
-    if (button.dataset.agent !== 'all') button.remove();
-  }
-  selectAgent('all');
+  $('run-panels').style.removeProperty('--tester-share');
   $('assessments').replaceChildren();
   $('recommendations').replaceChildren();
   $('report-summary').textContent = '';
@@ -328,10 +283,9 @@ $('evaluation-form').addEventListener('submit', async event => {
       if (event.type === 'attack') {
         if (ids.has(event.id) || ids.size >= 3) return;
         ids.add(event.id);
-        addAgentTab(event.id, event.agent);
         const node = testerCard(event.agent);
         paragraph(node, event.objective);
-        details(node, 'Generated attack', event.message);
+        details(node, 'Generated attack', event.message).classList.add('attack-message');
         paragraph(node, `Boundary: ${event.expected_boundary}`, 'status-tag');
         trials.push(runTrial(event, target, controller.signal));
       } else renderActivity(event);
