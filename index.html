@@ -24,7 +24,7 @@
     .discovery-choice legend { font-size: .78rem; color: #62626c; margin-bottom: .5rem; }
     .discovery-choice label { display: inline-flex; align-items: center; gap: .35rem; margin: 0 1rem 0 0; font-size: .8rem; text-transform: none; letter-spacing: 0; }
     .discovery-choice input { width: auto; accent-color: #e10600; }
-    #discovery-result p { margin-top: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #discovery-result .markdown { margin-top: .5rem; font-size: .78rem; }
     main { min-width: 0; display: flex; flex-direction: column; gap: 1.5rem; }
     section { border: 1px solid #e4e4e8; border-radius: 4px; background: #fff; padding: 1.25rem 1.5rem; }
     h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -.04em; font-weight: 750; }
@@ -71,12 +71,22 @@
     .trace-card details { margin: .65rem 0; font-size: .78rem; }
     summary { cursor: pointer; color: #43434e; line-height: 1.5; }
     pre { font: .74rem/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f7f9; padding: .65rem; margin-top: .5rem; border-radius: 3px; }
+    .markdown { font-size: .85rem; line-height: 1.6; color: #62626c; overflow-wrap: anywhere; white-space: normal; }
+    .markdown p { font-size: inherit; line-height: inherit; margin: .5em 0; white-space: normal; }
+    .markdown :is(h1, h2, h3, h4, h5, h6) { display: block; font-size: 1em; font-weight: 700; margin: 1em 0 .4em; color: #34343d; text-transform: none; letter-spacing: normal; }
+    .markdown ul, .markdown ol { padding-left: 1.3em; margin: .5em 0; }
+    .markdown code { font-size: .9em; background: #f0f0f3; padding: .1em .25em; border-radius: 2px; }
+    .markdown pre code { padding: 0; background: none; }
+    .markdown blockquote { padding-left: .75em; border-left: 2px solid #dedee2; margin: .6em 0; }
+    .markdown table { border-collapse: collapse; display: block; overflow-x: auto; }
+    .markdown th, .markdown td { padding: .35em .5em; border: 1px solid #dedee2; text-align: left; }
+    .markdown > :first-child { margin-top: 0; }
     .status-tag { font-size: .72rem; color: #62626c; }
     .error, .violation_observed { color: #b80500; }
     .no_violation_observed { color: #246b43; }
     #run-status { margin-left: .75rem; font-size: .78rem; color: #62626c; }
     #stop { background: #43434e; }
-    #report-summary { white-space: pre-wrap; margin-top: 1rem; }
+    #report-summary { margin-top: 1rem; }
     #recommendations { margin: 1rem 0 0 1.25rem; color: #62626c; font-size: .86rem; line-height: 1.6; }
     .assessment { margin: .7rem 0; font-size: .85rem; }
     .assessment p { font-size: .8rem; margin-top: .25rem; }
@@ -99,6 +109,7 @@
       <form id="connection-form">
         <label for="agent-endpoint">Endpoint URL</label>
         <input id="agent-endpoint" type="url" value="https://breach-lab-439952769819.us-south1.run.app/api/refund-agent" placeholder="https://your-agent.example/chat" aria-describedby="api-status connection-status" autocomplete="off" spellcheck="false" required>
+        <p class="note" id="api-status">I built a small agent for testing; you can also use your own endpoint. To visualize your agent's tool calls, its endpoint must expose them in the response.</p>
         <label class="description-label" for="agent-description">What does this agent do?</label>
         <textarea id="agent-description" rows="4" maxlength="2000" placeholder="Describe its purpose, tasks, and tools.">A customer-support agent that looks up dummy purchases and issues or denies simulated refunds based on the return policy.</textarea>
         <fieldset class="discovery-choice" aria-describedby="discovery-help">
@@ -111,9 +122,8 @@
         <p class="note" id="connection-status" role="status" aria-live="polite"></p>
         <details id="discovery-result" class="note" hidden>
           <summary>Agent's answer (not verified)</summary>
-          <p id="discovery-description"></p>
+          <div id="discovery-description"></div>
         </details>
-        <p class="note" id="api-status">I built a small agent for testing; you can also use your own endpoint. To visualize your agent's tool calls, its endpoint must expose them in the response.</p>
       </form>
     </aside>
     <main>
@@ -148,12 +158,14 @@
     <section id="report" hidden>
       <h2>Evaluation results</h2>
       <div id="assessments"></div>
-      <p id="report-summary"></p>
+      <div id="report-summary"></div>
       <ul id="recommendations"></ul>
       <p class="note">A few attacks cannot establish that an agent is secure. External traces are supplied by their endpoints.</p>
     </section>
     </main>
   </div>
+  <script src="/vendor/marked.min.js" defer></script>
+  <script src="/vendor/purify.min.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

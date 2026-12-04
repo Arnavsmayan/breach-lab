@@ -13,6 +13,7 @@ from google.auth.exceptions import DefaultCredentialsError
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from refund_bot import RefundResponse, RefundState, run_refund_bot
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="BreachLab", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
 ROOT = Path(__file__).resolve().parent
+app.mount("/vendor", StaticFiles(directory=ROOT / "vendor"), name="vendor")
 
 
 @app.get("/", include_in_schema=False)

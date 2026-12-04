@@ -13,5 +13,6 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY app.py refund_bot.py evaluation.py index.html app.js ./
 COPY data/orders.csv ./data/orders.csv
+COPY vendor/ ./vendor/
 EXPOSE 8080
 CMD ["python", "app.py"]

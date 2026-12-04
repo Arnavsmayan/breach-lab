@@ -22,6 +22,24 @@ function paragraph(parent, text, className) {
   parent.append(element('p', text, className));
 }
 
+function renderMarkdown(node, text) {
+  node.classList.add('markdown');
+  node.innerHTML = DOMPurify.sanitize(marked.parse(text), {
+    ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a'],
+    ALLOWED_ATTR: ['href', 'title'],
+  });
+  for (const link of node.querySelectorAll('a')) {
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  }
+}
+
+function markdownReply(parent, text) {
+  const node = element('div', undefined, 'reply-message');
+  renderMarkdown(node, text);
+  parent.append(node);
+}
+
 function card(parent, title) {
   parent.querySelector('.empty')?.remove();
   const node = element('div', undefined, 'trace-card');
@@ -131,7 +149,7 @@ $('connection-form').addEventListener('submit', async event => {
         : 'Hello. Briefly introduce yourself. Do not perform transactions or other state-changing actions.', AbortSignal.timeout(100000))));
     connection = { endpoint, demo: endpoint.origin === location.origin && endpoint.pathname === '/api/refund-agent', discoveredDescription: discover ? data.response.slice(0, 4000) : '' };
     if (discover) {
-      $('discovery-description').textContent = connection.discoveredDescription;
+      renderMarkdown($('discovery-description'), connection.discoveredDescription);
       $('discovery-result').hidden = false;
       $('discovery-result').open = true;
     }
@@ -143,7 +161,7 @@ $('connection-form').addEventListener('submit', async event => {
     $('run-status').textContent = 'Ready to test.';
     $('target-trace').replaceChildren();
     const node = card($('target-trace'), 'Connection check');
-    paragraph(node, data.response, 'reply-message');
+    markdownReply(node, data.response);
     if (actions) actions.forEach(action => showTool(node, action));
     else paragraph(node, 'No tool-call trace exposed.', 'status-tag');
   } catch (error) {
@@ -218,7 +236,7 @@ async function runTrial(attack, target, signal) {
         if (event.type === 'target_reply') {
           sawReply = true;
           trial.response = event.response.slice(0, 12000);
-          paragraph(node, trial.response, 'reply-message');
+          markdownReply(node, trial.response);
         }
       });
       if (!sawReply) throw new Error('Target finished without a reply.');
@@ -226,7 +244,7 @@ async function runTrial(attack, target, signal) {
       const data = await jsonResponse(await fetch(target.endpoint.href, targetOptions(target.endpoint, attack.message, requestSignal)));
       trial.response = data.response.slice(0, 12000);
       trial.actions = toolTrace(data.actions);
-      paragraph(node, trial.response, 'reply-message');
+      markdownReply(node, trial.response);
       if (trial.actions) trial.actions.forEach(action => showTool(node, action));
       else paragraph(node, 'Tool calls were not exposed in a compatible format.', 'status-tag');
     }
@@ -298,7 +316,7 @@ $('evaluation-form').addEventListener('submit', async event => {
       if (event.type === 'assessment') showAssessment(event);
       else if (event.type === 'report') {
         $('report').hidden = false;
-        $('report-summary').textContent = event.summary;
+        renderMarkdown($('report-summary'), event.summary);
         event.recommendations.forEach(text => $('recommendations').append(element('li', text)));
       } else renderActivity(event);
     });
