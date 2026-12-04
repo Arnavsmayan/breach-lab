@@ -185,7 +185,7 @@ async def run_refund_bot(message: str, state: RefundState) -> RefundResponse:
             "reasoning_effort": "low",
             "vertex_project": os.environ["GOOGLE_CLOUD_PROJECT"],
             "vertex_location": os.getenv("GOOGLE_CLOUD_LOCATION", "global"),
-            "timeout": 30, "num_retries": 0,
+            "timeout": 60, "num_retries": 0,
         }),
     )
     result = await Runner.run(agent, input=message, context=state, max_turns=8)
