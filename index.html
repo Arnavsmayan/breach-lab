@@ -6,13 +6,13 @@
   <title>BreachLab | Agent Security Testing</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; padding: 0 2rem 3rem; color: #19191e; background: #f5f5f7; background-image: radial-gradient(ellipse at 95% 0%, #e1060009, transparent 40%), linear-gradient(#25252d06 1px, transparent 1px), linear-gradient(90deg, #25252d06 1px, transparent 1px); background-size: auto, 32px 32px, 32px 32px; }
-    .topbar { position: relative; max-width: 1760px; margin: 1.5rem auto; padding: 1.5rem 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; border: 1px solid #30313a; border-left: 4px solid #e10600; border-radius: 5px; background: linear-gradient(112deg, #17191f, #22242c 72%, #361d24); box-shadow: 0 8px 24px #18182010; }
+    body { font-family: system-ui, sans-serif; padding: 0 2rem 3rem; color: #19191e; background: #f7f4f2; background-image: radial-gradient(ellipse at 95% 0%, #e1060007, transparent 40%), linear-gradient(#60514c04 1px, transparent 1px), linear-gradient(90deg, #60514c04 1px, transparent 1px); background-size: auto, 32px 32px, 32px 32px; }
+    .topbar { position: relative; max-width: 1760px; margin: 1.5rem auto; padding: 1.5rem 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; border: 1px solid #e6dad6; border-left: 4px solid #e10600; border-radius: 5px; background: linear-gradient(112deg, #fffdfc, #f8efec 72%, #f5e5e1); box-shadow: 0 8px 24px #68504a08; }
     .topbar::after { content: ""; position: absolute; height: 2px; bottom: 0; left: 0; right: 0; background: linear-gradient(90deg, #e10600 18%, transparent 18% 21%, #e1060044 21% 60%, transparent 60%); }
-    .topbar .brand-name, .topbar h1 { color: #fff; }
-    .topbar .tagline, .topbar .header-copy p { color: #bcbcc7; }
-    .topbar .eyebrow { color: #ff827c; }
-    .topbar .brand { border-left-color: #454650; }
+    .topbar .brand-name, .topbar h1 { color: #30272a; }
+    .topbar .tagline, .topbar .header-copy p { color: #71666a; }
+    .topbar .eyebrow { color: #b80500; }
+    .topbar .brand { border-left-color: #dfcfca; }
     .brand-lockup { display: flex; align-items: center; gap: 1rem; flex: none; }
     .mark { color: #e10600; font-size: 1.5rem; font-weight: 800; letter-spacing: -.08em; }
     .header-copy { max-width: 650px; text-align: right; }
@@ -27,8 +27,8 @@
     .step-heading { display: flex; align-items: center; gap: .65rem; color: #25252d; font-weight: 700; margin-bottom: 1rem; }
     .step-number { display: inline-grid; place-items: center; width: 25px; height: 25px; flex: none; border: 1px solid #f2c7c4; border-radius: 4px; background: #fff3f2; color: #b80500; font: 700 .8rem ui-monospace, monospace; }
     .step-note { margin: -.2rem 0 1.2rem; color: #62626c; font-size: .78rem; }
-    .evaluation-setup { border-top: 3px solid #25252d; }
-    .sidebar .step-heading, .evaluation-setup .step-heading { color: #fff; background: #22242c; border-bottom: 2px solid #e10600; font-family: ui-monospace, monospace; font-size: .76rem; }
+    .evaluation-setup { border-top: 3px solid #decac4; }
+    .sidebar .step-heading, .evaluation-setup .step-heading { color: #4b373a; background: #f6ece8; border-bottom: 2px solid #e10600; font-family: ui-monospace, monospace; font-size: .76rem; }
     .sidebar .step-heading { margin: -1.25rem -1.25rem 1rem; padding: .9rem 1.25rem; }
     .evaluation-setup .step-heading { margin: -1.25rem -1.5rem 1.25rem; padding: .9rem 1.5rem; }
     .step-heading .step-number { background: #e10600; border-color: #e10600; color: #fff; }
@@ -63,12 +63,12 @@
     a:focus-visible { outline: 2px solid #e10600; outline-offset: 3px; }
     [hidden] { display: none !important; }
     .run-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, var(--tester-share, 1fr)); gap: 1.25rem; }
-    .tester-pane { background: linear-gradient(160deg, #fff3f2, #f7f7f7 16rem); }
+    .tester-pane { background: linear-gradient(160deg, #fff5f2, #faf8f6 16rem); }
     .tester-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); align-items: start; gap: .85rem; min-height: 100%; }
     .tester-columns:has(> .empty) { display: block; }
     .tester-scroll { padding-right: 0; }
     .agent-column.trace-card { border: 0; border-radius: 0; padding: 0; margin: 0; }
-    .agent-column h3 { position: sticky; top: 0; z-index: 1; color: #fff; background: #292b34; padding: .8rem .65rem; border-top: 2px solid #62636d; margin-bottom: .7rem; font-family: ui-monospace, monospace; }
+    .agent-column h3 { position: sticky; top: 0; z-index: 1; color: #4b373a; background: #f3e8e4; padding: .8rem .65rem; border-top: 2px solid #d4c3bd; margin-bottom: .7rem; font-family: ui-monospace, monospace; }
     .agent-column h3::before { content: ""; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; background: #bdbdc5; margin-right: .5rem; }
     .agent-column.active h3 { border-top-color: #e10600; }
     .agent-column.active h3::before { background: #e10600; }
@@ -79,8 +79,8 @@
     .target-pane .request-message { padding: .65rem; background: #fff5f4; border-left: 3px solid #e10600; }
     .agent-pane { min-width: 0; padding: 1.1rem; border-top: 2px solid #dedee2; }
     .tester-pane { border-top-color: #e10600; }
-    .target-pane { border-top-color: #25252d; }
-    .agent-pane > h2 { margin: -1.1rem -1.1rem 1rem; padding: .9rem 1.1rem; color: #fff; background: #22242c; box-shadow: inset 3px 0 #e10600; font: 700 .72rem ui-monospace, monospace; letter-spacing: .07em; }
+    .target-pane { border-top-color: #decac4; }
+    .agent-pane > h2 { margin: -1.1rem -1.1rem 1rem; padding: .9rem 1.1rem; color: #4b373a; background: #f6ece8; box-shadow: inset 3px 0 #e10600; font: 700 .72rem ui-monospace, monospace; letter-spacing: .07em; }
     .pane-note { font-size: .78rem; margin-bottom: 1rem; }
     .trace { height: 540px; overflow: auto; padding-right: .25rem; }
     .empty { color: #73737d; font-size: .82rem; }
