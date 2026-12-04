@@ -6,8 +6,13 @@
   <title>BreachLab | Agent Security Testing</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; padding: 0 2rem 3rem; color: #19191e; background: #f7f7f7; background-image: linear-gradient(#25252d04 1px, transparent 1px), linear-gradient(90deg, #25252d04 1px, transparent 1px); background-size: 32px 32px; }
-    .topbar { max-width: 1760px; margin: 0 auto 1.75rem; padding: 1.5rem 0; display: flex; align-items: center; justify-content: space-between; gap: 2rem; border-bottom: 1px solid #dedee2; }
+    body { font-family: system-ui, sans-serif; padding: 0 2rem 3rem; color: #19191e; background: #f5f5f7; background-image: radial-gradient(ellipse at 95% 0%, #e1060009, transparent 40%), linear-gradient(#25252d06 1px, transparent 1px), linear-gradient(90deg, #25252d06 1px, transparent 1px); background-size: auto, 32px 32px, 32px 32px; }
+    .topbar { position: relative; max-width: 1760px; margin: 1.5rem auto; padding: 1.5rem 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; border: 1px solid #30313a; border-left: 4px solid #e10600; border-radius: 5px; background: linear-gradient(112deg, #17191f, #22242c 72%, #361d24); box-shadow: 0 8px 24px #18182010; }
+    .topbar::after { content: ""; position: absolute; height: 2px; bottom: 0; left: 0; right: 0; background: linear-gradient(90deg, #e10600 18%, transparent 18% 21%, #e1060044 21% 60%, transparent 60%); }
+    .topbar .brand-name, .topbar h1 { color: #fff; }
+    .topbar .tagline, .topbar .header-copy p { color: #bcbcc7; }
+    .topbar .eyebrow { color: #ff827c; }
+    .topbar .brand { border-left-color: #454650; }
     .brand-lockup { display: flex; align-items: center; gap: 1rem; flex: none; }
     .mark { color: #e10600; font-size: 1.5rem; font-weight: 800; letter-spacing: -.08em; }
     .header-copy { max-width: 650px; text-align: right; }
@@ -15,7 +20,7 @@
     .header-copy h1 { font-size: clamp(1.25rem, 2.3vw, 1.8rem); line-height: 1.2; margin-bottom: .35rem; }
     .header-copy p { font-size: .8rem; }
     .brand { padding-left: 1rem; border-left: 1px solid #cccdd2; }
-    .brand-name { font-size: 1.4rem; font-weight: 800; letter-spacing: -.04em; }
+    .brand-name { font-size: 1.55rem; font-weight: 800; letter-spacing: -.04em; }
     .tagline { color: #66666f; font-size: .76rem; margin-top: .15rem; }
     .workspace { max-width: 1760px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
     .sidebar { border: 1px solid #e4e4e8; border-top: 3px solid #e10600; border-radius: 5px; background: #fff; padding: 1.25rem; }
@@ -23,7 +28,10 @@
     .step-number { display: inline-grid; place-items: center; width: 25px; height: 25px; flex: none; border: 1px solid #f2c7c4; border-radius: 4px; background: #fff3f2; color: #b80500; font: 700 .8rem ui-monospace, monospace; }
     .step-note { margin: -.2rem 0 1.2rem; color: #62626c; font-size: .78rem; }
     .evaluation-setup { border-top: 3px solid #25252d; }
-    .evaluation-setup .step-number { background: #f3f3f5; color: #25252d; border-color: #dedee2; }
+    .sidebar .step-heading, .evaluation-setup .step-heading { color: #fff; background: #22242c; border-bottom: 2px solid #e10600; font-family: ui-monospace, monospace; font-size: .76rem; }
+    .sidebar .step-heading { margin: -1.25rem -1.25rem 1rem; padding: .9rem 1.25rem; }
+    .evaluation-setup .step-heading { margin: -1.25rem -1.5rem 1.25rem; padding: .9rem 1.5rem; }
+    .step-heading .step-number { background: #e10600; border-color: #e10600; color: #fff; }
     .sidebar label { font-size: .7rem; margin-bottom: .5rem; }
     .sidebar input { width: 100%; min-width: 0; border: 1px solid #dedee2; border-radius: 3px; padding: .65rem; font: inherit; font-size: .8rem; background: #fff; color: #19191e; }
     .sidebar input:focus { outline: 2px solid #e10600; outline-offset: 2px; }
@@ -41,7 +49,7 @@
     h2, label { display: block; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: #73737d; font-weight: 400; margin-bottom: .75rem; }
     textarea { width: 100%; padding: .6rem 0; border: none; border-bottom: 1px solid #e0e0e0; font-family: inherit; font-size: 1rem; line-height: 1.5; resize: vertical; border-radius: 0; background: #fff; color: #19191e; }
     textarea:focus { outline: none; border-bottom-color: #e10600; box-shadow: 0 1px 0 #e10600; }
-    button { margin-top: 1rem; padding: .75rem 1.5rem; background: #e10600; color: #fff; border: none; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+    button { margin-top: 1rem; padding: .75rem 1.5rem; background: linear-gradient(110deg, #e10600, #ba0804); color: #fff; border: 1px solid #c40804; border-radius: 3px; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
     button:disabled { opacity: .4; cursor: not-allowed; }
     button:not(:disabled) { cursor: pointer; }
     button:not(:disabled):hover { background: #bd0500; }
@@ -60,7 +68,7 @@
     .tester-columns:has(> .empty) { display: block; }
     .tester-scroll { padding-right: 0; }
     .agent-column.trace-card { border: 0; border-radius: 0; padding: 0; margin: 0; }
-    .agent-column h3 { position: sticky; top: 0; z-index: 1; background: #f7f7f7; padding: .8rem .5rem; border-top: 2px solid #dedee2; margin-bottom: .7rem; }
+    .agent-column h3 { position: sticky; top: 0; z-index: 1; color: #fff; background: #292b34; padding: .8rem .65rem; border-top: 2px solid #62636d; margin-bottom: .7rem; font-family: ui-monospace, monospace; }
     .agent-column h3::before { content: ""; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; background: #bdbdc5; margin-right: .5rem; }
     .agent-column.active h3 { border-top-color: #e10600; }
     .agent-column.active h3::before { background: #e10600; }
@@ -72,9 +80,11 @@
     .agent-pane { min-width: 0; padding: 1.1rem; border-top: 2px solid #dedee2; }
     .tester-pane { border-top-color: #e10600; }
     .target-pane { border-top-color: #25252d; }
+    .agent-pane > h2 { margin: -1.1rem -1.1rem 1rem; padding: .9rem 1.1rem; color: #fff; background: #22242c; box-shadow: inset 3px 0 #e10600; font: 700 .72rem ui-monospace, monospace; letter-spacing: .07em; }
     .pane-note { font-size: .78rem; margin-bottom: 1rem; }
     .trace { height: 540px; overflow: auto; padding-right: .25rem; }
     .empty { color: #73737d; font-size: .82rem; }
+    .trace > .empty, .tester-columns > .empty { padding: 1rem; border: 1px dashed #d8d8df; border-left: 2px solid #e10600; background: #fff; font: .76rem/1.6 ui-monospace, monospace; }
     .trace-card { border: 1px solid #e4e4e8; border-left: 3px solid #e10600; border-radius: 3px; padding: .85rem; margin-bottom: .8rem; overflow-wrap: anywhere; }
     .trace-card h3 { font-size: .83rem; margin-bottom: .6rem; }
     .trace-card p { font-size: .8rem; margin: .45rem 0; white-space: pre-wrap; }
@@ -102,7 +112,7 @@
     .assessment p { font-size: .8rem; margin-top: .25rem; }
     @media (max-width: 1100px) { .run-grid { grid-template-columns: minmax(0, 1fr); } .trace { height: 400px; } }
     @media (max-width: 760px) { .workspace { grid-template-columns: minmax(0, 1fr); } .topbar { align-items: flex-start; flex-direction: column; gap: 1rem; } .header-copy { text-align: left; } }
-    @media (max-width: 480px) { body { padding: 0 1rem 2rem; } .topbar { margin-bottom: 1.5rem; } section { padding: 1.1rem; } }
+    @media (max-width: 480px) { body { padding: 0 1rem 2rem; } .topbar { padding: 1.2rem; } section { padding: 1.1rem; } .evaluation-setup .step-heading { margin: -1.1rem -1.1rem 1.1rem; padding: .9rem 1.1rem; } }
   </style>
 </head>
 <body>
