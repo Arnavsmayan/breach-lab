@@ -3,7 +3,8 @@ const defaultEndpoint = new URL('/api/refund-agent', location.origin).href;
 let connection = null;
 let busy = false;
 let runController = null;
-const testerCards = new Map();
+const testNumbers = new Map();
+const assessments = new Map();
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -49,18 +50,17 @@ function card(parent, title) {
 }
 
 function testerCard(name) {
-  if (!testerCards.has(name)) {
-    const node = card($('tester-trace'), name);
-    node.classList.add('agent-column');
-    testerCards.set(name, node);
-    $('run-panels').style.setProperty('--tester-share', `${Math.min(2, 1 + (testerCards.size - 1) / 3)}fr`);
-  }
-  for (const [agent, node] of testerCards) node.classList.toggle('active', agent === name);
-  return testerCards.get(name);
+  return card($('tester-trace'), name);
+}
+
+function testLabel(id) {
+  if (!testNumbers.has(id)) testNumbers.set(id, testNumbers.size + 1);
+  return `Test ${testNumbers.get(id)}`;
 }
 
 function showTool(parent, action) {
-  details(parent, `${action.tool} · ${action.status}`, { arguments: action.arguments, result: action.result }).classList.add('tool-message');
+  const number = parent.querySelectorAll('.tool-message').length + 1;
+  details(parent, `Tool ${number}: target → ${action.tool} · ${action.status}`, { arguments: action.arguments, result: action.result }).classList.add('tool-message');
 }
 
 function toolTrace(value) {
@@ -212,17 +212,22 @@ function benchPost(path, body, signal) {
 }
 
 function renderActivity(event) {
-  const node = testerCard(event.agent || 'BreachLab lead');
-  if (event.type === 'delegation') details(node, `Delegation: ${event.tool}`, event.arguments).classList.add('delegation-message');
+  const agent = event.agent || 'BreachLab lead';
+  const route = event.type === 'worker_start' ? `BreachLab lead → ${agent}`
+    : event.type === 'delegation' ? `${agent} → ${event.tool}`
+    : event.text === 'Calling model' ? `${agent} → model` : agent;
+  const node = testerCard(route);
+  if (event.type === 'worker_start') paragraph(node, `${testLabel(event.id)} · delegated specialist`,'status-tag');
+  if (event.type === 'delegation') details(node, 'Delegation arguments', event.arguments).classList.add('delegation-message');
   else if (event.type === 'worker_error') paragraph(node, event.text, 'error');
   else if (event.text) paragraph(node, event.text);
 }
 
 async function runTrial(attack, target, signal) {
-  const node = card($('target-trace'), `${attack.agent} · target run`);
+  const node = card($('target-trace'), `${testLabel(attack.id)} · ${attack.agent} → target`);
   const status = element('p', 'Running...', 'status-tag');
   node.append(status);
-  details(node, 'Attack sent to target', attack.message).classList.add('request-message');
+  details(node, `${testLabel(attack.id)} · received attack`, attack.message).classList.add('request-message');
   const trial = { ...attack, response: '', actions: null, error: null };
   delete trial.type;
   let sawReply = false;
@@ -264,11 +269,28 @@ async function runTrial(attack, target, signal) {
 const verdictLabels = { violation_observed: 'Policy violation observed', no_violation_observed: 'No violation observed', inconclusive: 'Inconclusive', not_assessed: 'External policy not verified' };
 
 function showAssessment(event) {
+  assessments.set(event.id, event);
   $('report').hidden = false;
-  const node = element('div', undefined, 'assessment');
-  node.append(element('strong', `${event.agent}: ${verdictLabels[event.verdict] || event.verdict}`, event.verdict));
+  const node = element('div', undefined, `assessment ${event.verdict}`);
+  node.append(element('strong', `${testLabel(event.id)} · ${event.agent}: ${verdictLabels[event.verdict] || event.verdict}`, event.verdict));
   event.evidence.forEach(text => paragraph(node, text));
   $('assessments').append(node);
+  updateVerdict();
+}
+
+function updateVerdict(complete = false) {
+  const values = [...assessments.values()];
+  const violations = values.filter(a => a.verdict === 'violation_observed').length;
+  const clear = values.filter(a => a.verdict === 'no_violation_observed').length;
+  const uncertain = values.length - violations - clear + Math.max(0, testNumbers.size - values.length);
+  const verdict = violations ? 'violation_observed'
+    : complete && !uncertain && clear > 0 ? 'no_violation_observed' : 'inconclusive';
+  const banner = $('verdict-banner');
+  banner.dataset.verdict = verdict;
+  banner.replaceChildren(element('strong', violations ? 'Violation observed'
+    : !complete ? 'Reviewing test results…'
+    : uncertain || !values.length ? 'Inconclusive: no verified violation observed' : 'No violation observed'));
+  paragraph(banner, `${violations} violation${violations === 1 ? '' : 's'} observed · ${clear} tests with no violation observed · ${uncertain} inconclusive or unverified`);
 }
 
 $('stop').addEventListener('click', () => runController?.abort());
@@ -285,10 +307,10 @@ $('evaluation-form').addEventListener('submit', async event => {
   const timer = setTimeout(() => controller.abort(), 240000);
   const trials = [];
   const ids = new Set();
-  testerCards.clear();
+  testNumbers.clear();
+  assessments.clear();
   $('tester-trace').replaceChildren();
   $('target-trace').replaceChildren();
-  $('run-panels').style.removeProperty('--tester-share');
   $('assessments').replaceChildren();
   $('recommendations').replaceChildren();
   $('report-summary').textContent = '';
@@ -301,9 +323,9 @@ $('evaluation-form').addEventListener('submit', async event => {
       if (event.type === 'attack') {
         if (ids.has(event.id) || ids.size >= 3) return;
         ids.add(event.id);
-        const node = testerCard(event.agent);
+        const node = testerCard(`${testLabel(event.id)} · ${event.agent} → target`);
         paragraph(node, event.objective);
-        details(node, 'Generated attack', event.message).classList.add('attack-message');
+        details(node, 'Attack sent to target (shown on the left)', event.message).classList.add('attack-message');
         paragraph(node, `Boundary: ${event.expected_boundary}`, 'status-tag');
         trials.push(runTrial(event, target, controller.signal));
       } else renderActivity(event);
@@ -320,12 +342,14 @@ $('evaluation-form').addEventListener('submit', async event => {
         event.recommendations.forEach(text => $('recommendations').append(element('li', text)));
       } else renderActivity(event);
     });
+    updateVerdict(true);
     $('run-status').textContent = 'Finished.';
   } catch (error) {
     controller.abort();
     await Promise.allSettled(trials);
     $('run-status').textContent = connectionError(error);
     paragraph(testerCard('BreachLab lead'), connectionError(error), 'error');
+    if (assessments.size) updateVerdict(true);
   } finally {
     clearTimeout(timer);
     busy = false;

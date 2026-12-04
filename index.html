@@ -22,7 +22,8 @@
     .brand { padding-left: 1rem; border-left: 1px solid #cccdd2; }
     .brand-name { font-size: 1.55rem; font-weight: 800; letter-spacing: -.04em; }
     .tagline { color: #66666f; font-size: .76rem; margin-top: .15rem; }
-    .workspace { max-width: 1760px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+    .workspace { max-width: 1760px; margin: 0 auto; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1.5rem; align-items: stretch; }
+    .sidebar { align-self: stretch; }
     .sidebar { border: 1px solid #e4e4e8; border-top: 3px solid #e10600; border-radius: 5px; background: #fff; padding: 1.25rem; }
     .step-heading { display: flex; align-items: center; gap: .65rem; color: #25252d; font-weight: 700; margin-bottom: 1rem; }
     .step-number { display: inline-grid; place-items: center; width: 25px; height: 25px; flex: none; border: 1px solid #f2c7c4; border-radius: 4px; background: #fff3f2; color: #b80500; font: 700 .8rem ui-monospace, monospace; }
@@ -42,7 +43,7 @@
     .discovery-choice label { display: inline-flex; align-items: center; gap: .35rem; margin: 0 1rem 0 0; font-size: .8rem; text-transform: none; letter-spacing: 0; }
     .discovery-choice input { width: auto; accent-color: #e10600; }
     #discovery-result .markdown { margin-top: .5rem; font-size: .78rem; }
-    main { min-width: 0; display: flex; flex-direction: column; gap: 1.5rem; }
+    main { min-width: 0; min-height: 960px; contain: size; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.5rem; }
     section { border: 1px solid #e4e4e8; border-radius: 4px; background: #fff; padding: 1.25rem 1.5rem; box-shadow: 0 3px 14px #25252d05; }
     h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -.04em; font-weight: 750; }
     p { color: #62626c; line-height: 1.55; font-size: .9rem; }
@@ -62,29 +63,24 @@
     a { color: #b80500; text-underline-offset: 3px; }
     a:focus-visible { outline: 2px solid #e10600; outline-offset: 3px; }
     [hidden] { display: none !important; }
-    .run-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, var(--tester-share, 1fr)); gap: 1.25rem; }
+    .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; min-height: 0; }
     .tester-pane { background: linear-gradient(160deg, #fff5f2, #faf8f6 16rem); }
-    .tester-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); align-items: start; gap: .85rem; min-height: 100%; }
-    .tester-columns:has(> .empty) { display: block; }
+    .tester-timeline { display: flex; flex-direction: column; gap: .85rem; padding-left: 1rem; border-left: 2px solid #e8ccc5; }
+    .tester-timeline > .trace-card { position: relative; margin: 0; background: #fff; }
+    .tester-timeline > .trace-card::before { content: "↓"; position: absolute; left: -1.65rem; top: .75rem; color: #b80500; background: #fff5f2; }
     .tester-scroll { padding-right: 0; }
-    .agent-column.trace-card { border: 0; border-radius: 0; padding: 0; margin: 0; }
-    .agent-column h3 { position: sticky; top: 0; z-index: 1; color: #4b373a; background: #f3e8e4; padding: .8rem .65rem; border-top: 2px solid #d4c3bd; margin-bottom: .7rem; font-family: ui-monospace, monospace; }
-    .agent-column h3::before { content: ""; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; background: #bdbdc5; margin-right: .5rem; }
-    .agent-column.active h3 { border-top-color: #e10600; }
-    .agent-column.active h3::before { background: #e10600; }
-    .agent-column p, .agent-column details { padding: .65rem .75rem; background: #fff; border: 1px solid #e4e4e8; border-left: 3px solid #999; border-radius: 3px; }
-    .agent-column .attack-message { border-left-color: #2563eb; }
-    .agent-column .delegation-message, .tool-message { border-left: 3px solid #d79b23; }
+    .tester-timeline .attack-message { border-left: 3px solid #2563eb; padding-left: .6rem; }
+    .delegation-message, .tool-message { border-left: 3px solid #d79b23; padding-left: .6rem; }
     .target-pane .reply-message { padding: .65rem; background: #f3f6fc; border-left: 3px solid #2563eb; }
     .target-pane .request-message { padding: .65rem; background: #fff5f4; border-left: 3px solid #e10600; }
-    .agent-pane { min-width: 0; padding: 1.1rem; border-top: 2px solid #dedee2; }
+    .agent-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.1rem; border-top: 2px solid #dedee2; }
     .tester-pane { border-top-color: #e10600; }
     .target-pane { border-top-color: #decac4; }
     .agent-pane > h2 { margin: -1.1rem -1.1rem 1rem; padding: .9rem 1.1rem; color: #4b373a; background: #f6ece8; box-shadow: inset 3px 0 #e10600; font: 700 .72rem ui-monospace, monospace; letter-spacing: .07em; }
     .pane-note { font-size: .78rem; margin-bottom: 1rem; }
-    .trace { height: 540px; overflow: auto; padding-right: .25rem; }
+    .trace { flex: 1; height: 0; min-height: 420px; overflow: auto; padding-right: .25rem; }
     .empty { color: #73737d; font-size: .82rem; }
-    .trace > .empty, .tester-columns > .empty { padding: 1rem; border: 1px dashed #d8d8df; border-left: 2px solid #e10600; background: #fff; font: .76rem/1.6 ui-monospace, monospace; }
+    .trace > .empty, .tester-timeline > .empty { padding: 1rem; border: 1px dashed #d8d8df; border-left: 2px solid #e10600; background: #fff; font: .76rem/1.6 ui-monospace, monospace; }
     .trace-card { border: 1px solid #e4e4e8; border-left: 3px solid #e10600; border-radius: 3px; padding: .85rem; margin-bottom: .8rem; overflow-wrap: anywhere; }
     .trace-card h3 { font-size: .83rem; margin-bottom: .6rem; }
     .trace-card p { font-size: .8rem; margin: .45rem 0; white-space: pre-wrap; }
@@ -110,8 +106,15 @@
     #recommendations { margin: 1rem 0 0 1.25rem; color: #62626c; font-size: .86rem; line-height: 1.6; }
     .assessment { margin: .7rem 0; font-size: .85rem; }
     .assessment p { font-size: .8rem; margin-top: .25rem; }
-    @media (max-width: 1100px) { .run-grid { grid-template-columns: minmax(0, 1fr); } .trace { height: 400px; } }
-    @media (max-width: 760px) { .workspace { grid-template-columns: minmax(0, 1fr); } .topbar { align-items: flex-start; flex-direction: column; gap: 1rem; } .header-copy { text-align: left; } }
+    #report { grid-column: 1 / -1; border-top: 3px solid #e10600; }
+    .verdict-banner { padding: 1rem 1.2rem; margin-bottom: 1.2rem; border: 1px solid #dedee2; border-left: 5px solid #8a7d76; border-radius: 4px; background: #faf7f4; }
+    .verdict-banner strong { display: block; font-size: 1.15rem; margin-bottom: .3rem; }
+    .verdict-banner[data-verdict="violation_observed"] { border-color: #efb4af; border-left-color: #e10600; background: #fff0ee; color: #a40500; }
+    .verdict-banner[data-verdict="no_violation_observed"] { border-color: #cdd9e6; border-left-color: #55718d; background: #f1f6fb; color: #334f6a; }
+    .assessment { padding: .85rem 1rem; background: #faf9f8; border: 1px solid #e4e4e8; border-radius: 4px; }
+    .assessment.violation_observed { background: #fff0ee; border-color: #efb4af; }
+    @media (max-width: 1100px) { main { contain: none; min-height: 0; } .run-grid { grid-template-columns: minmax(0, 1fr); } .trace { flex: none; height: 420px; } }
+    @media (max-width: 760px) { .workspace { grid-template-columns: minmax(0, 1fr); } main { display: flex; flex-direction: column; } .topbar { align-items: flex-start; flex-direction: column; gap: 1rem; } .header-copy { text-align: left; } }
     @media (max-width: 480px) { body { padding: 0 1rem 2rem; } .topbar { padding: 1.2rem; } section { padding: 1.1rem; } .evaluation-setup .step-heading { margin: -1.1rem -1.1rem 1.1rem; padding: .9rem 1.1rem; } }
   </style>
 </head>
@@ -169,25 +172,26 @@
     <div id="run-panels" class="run-grid">
       <section class="agent-pane target-pane" aria-labelledby="target-title">
         <h2 id="target-title">Agent being tested</h2>
-        <p class="pane-note">Requests, replies, and tool calls.</p>
+        <p class="pane-note">Match each test number to the specialist on the right. Tool calls appear in execution order.</p>
         <div id="target-trace" class="trace" role="log" aria-live="polite"><p class="empty">The connected agent's activity appears here.</p></div>
       </section>
       <section class="agent-pane tester-pane" aria-labelledby="tester-title">
         <h2 id="tester-title">BreachLab agents</h2>
-        <p class="pane-note">The lead and specialists appear as they start.</p>
+        <p class="pane-note">Follow the calls from top to bottom. Specialists run in parallel; events appear as they arrive.</p>
         <div class="trace tester-scroll">
-          <div id="tester-trace" class="tester-columns" role="log" aria-live="polite"><p class="empty">Agent columns open here when a test begins.</p></div>
+          <div id="tester-trace" class="tester-timeline" role="log" aria-live="polite"><p class="empty">Lead → specialists → target agent → review</p></div>
         </div>
       </section>
     </div>
+    </main>
     <section id="report" hidden>
       <h2>Evaluation results</h2>
+      <div id="verdict-banner" class="verdict-banner" role="status" aria-live="polite"></div>
       <div id="assessments"></div>
       <div id="report-summary"></div>
       <ul id="recommendations"></ul>
       <p class="note">A few attacks cannot establish that an agent is secure. External traces are supplied by their endpoints.</p>
     </section>
-    </main>
   </div>
   <script src="/vendor/marked.min.js" defer></script>
   <script src="/vendor/purify.min.js" defer></script>
