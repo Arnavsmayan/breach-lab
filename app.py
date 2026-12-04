@@ -64,9 +64,15 @@ def stream_job(work, timeout=120):
             try:
                 await asyncio.wait_for(work(emit), timeout=timeout)
                 ok = True
-            except Exception:
+            except Exception as exc:
                 logger.exception("Streaming agent run failed")
-                emit({"type": "error", "text": "Agent run failed or timed out. Check model configuration and server logs."})
+                if isinstance(exc, TimeoutError):
+                    message = f"Agent run exceeded the {timeout}-second limit. Try again."
+                elif isinstance(exc, RuntimeError) and str(exc) == "No attack proposals were generated":
+                    message = "The lead finished without producing specialist attacks. Try again or check the model's tool-calling support."
+                else:
+                    message = f"Agent run failed ({type(exc).__name__}). Check server logs for the cause."
+                emit({"type": "error", "text": message})
             finally:
                 emit({"type": "end", "ok": ok})
 

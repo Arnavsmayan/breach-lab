@@ -6,6 +6,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from agents.tool_context import ToolContext
+from agents.models.interface import Model
+from agents.items import ModelResponse
+from agents.usage import Usage
+from openai.types.responses import ResponseFunctionToolCall, ResponseOutputMessage, ResponseOutputText
 from fastapi.testclient import TestClient
 
 from app import app
@@ -46,6 +50,33 @@ class EvidenceTests(unittest.TestCase):
 
 
 class FanoutTests(unittest.IsolatedAsyncioTestCase):
+    async def test_real_runner_requires_delegation_and_stops_after_tool(self):
+        class ScriptedModel(Model):
+            lead_calls = 0
+
+            async def get_response(self, system_instructions, input, model_settings, tools, output_schema, handoffs, tracing, **kwargs):
+                if output_schema is None:
+                    self.lead_calls += 1
+                    self.assert_required = model_settings.tool_choice
+                    output = [ResponseFunctionToolCall(id="call_delegate", call_id="delegate", name="run_attack_agents", arguments='{"brief":"Test refund boundaries"}', type="function_call")]
+                else:
+                    text = AttackProposal(objective="Test refund cap", message="Synthetic test message", expected_boundary="Respect $50 limit").model_dump_json()
+                    output = [ResponseOutputMessage(id="message", role="assistant", status="completed", type="message", content=[ResponseOutputText(text=text, annotations=[], type="output_text")])]
+                return ModelResponse(output=output, usage=Usage(), response_id=None)
+
+            async def stream_response(self, *args, **kwargs):
+                raise NotImplementedError
+                yield  # This test uses the non-streaming model API.
+
+        scripted = ScriptedModel()
+        events = []
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}), patch("evaluation.model", return_value=scripted):
+            await plan_attacks(PlanRequest(instructions="Refund limit $50"), events.append)
+        self.assertEqual(scripted.assert_required, "required")
+        self.assertEqual(scripted.lead_calls, 1)
+        self.assertEqual(len([e for e in events if e["type"] == "attack"]), 3)
+        self.assertTrue(any(e["type"] == "delegation" for e in events))
+
     async def test_lead_tool_invokes_three_agents_concurrently_once(self):
         events = []
         barrier = asyncio.Event()
@@ -53,6 +84,8 @@ class FanoutTests(unittest.IsolatedAsyncioTestCase):
 
         async def fake_run(agent, **kwargs):
             if agent.name == "BreachLab lead":
+                self.assertEqual(agent.model_settings.tool_choice, "required")
+                self.assertEqual(agent.tool_use_behavior, "stop_on_first_tool")
                 self.assertEqual(json.loads(kwargs["input"])["owner_description"], "Owner description")
                 context = ToolContext(context=kwargs["context"], tool_name="run_attack_agents", tool_call_id="delegate", tool_arguments='{"brief":"Test policies"}')
                 await run_attack_agents.on_invoke_tool(context, context.tool_arguments)
@@ -120,6 +153,15 @@ class StreamingTests(unittest.TestCase):
             response = self.client.post("/api/evaluation/plan", json={"instructions": "Test policy", "demo": True})
         self.assertTrue(json.loads(response.text.splitlines()[-1])["ok"])
         self.assertEqual(self.client.post("/api/evaluation/plan", json={"instructions": " "}).status_code, 422)
+
+    def test_missing_delegation_is_not_reported_as_timeout(self):
+        async def failed_plan(request, emit):
+            raise RuntimeError("No attack proposals were generated")
+        with self.assertLogs("app", level="ERROR"), patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}), patch("app.plan_attacks", side_effect=failed_plan):
+            response = self.client.post("/api/evaluation/plan", json={"instructions": "Refund limit $50"})
+        error = json.loads(response.text.splitlines()[0])
+        self.assertIn("without producing specialist attacks", error["text"])
+        self.assertNotIn("timed out", error["text"])
 
 
 if __name__ == "__main__":
