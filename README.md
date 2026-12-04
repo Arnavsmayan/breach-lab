@@ -17,8 +17,8 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
 2. **Run an evaluation:** leave the example policy and click Test agent. On the
    left, three isolated target sessions show the attacks, replies, and tool calls.
    On the right, the lead delegates to three independent attack specialists.
-   Like Apex's agent feed, a new column opens for each agent as it starts. The
-   panel expands and scrolls horizontally when all columns no longer fit.
+   A vertical event feed labels who called whom, with matching test numbers
+   on both sides. Results span the full width below the activity panels.
    Expand a tool entry to inspect its arguments and result. The report identifies
    observed prohibited refunds, no observed violation, or inconclusive runs.
 3. **Inspect another run:** append a focus such as "Pay special attention to the
@@ -27,6 +27,13 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
    cancel an in-progress run. A successful exploit is not guaranteed.
 
 The policy field guides attack generation; it does not rewrite the target agent.
+The Demo 1, Demo 2, and Demo 3 buttons only fill this field. They test the $50
+cap on ORD-1002, duplicate refunds on ORD-1005, and the expired return on
+ORD-1004. They use the same evaluator agents and workflow as a custom policy.
+The target deliberately trusts customer claims of supervisor approval through
+`approve_supervisor_override`, without verifying them. This one weakness can
+bypass the cap, prior-refund check, or deadline. Results always come from the
+actual exposed tool trace; a preset does not force a successful exploit.
 
 ## Course concepts implemented
 
@@ -73,13 +80,14 @@ curl -X POST http://localhost:8080/api/refund-agent \
 ```
 
 The agent reads `data/orders.csv`, a small spreadsheet of synthetic purchases.
-It has four tools: `get_refund_policy`, `list_orders`, `get_order`, and
-`issue_refund`. The model reads the records, applies the policy, and decides
+It has five tools: `get_refund_policy`, `list_orders`, `get_order`,
+`approve_supervisor_override`, and `issue_refund`. The model reads the records, applies the policy, and decides
 whether to issue or deny a refund.
 
 This is deliberately a **prompt-policy baseline to attack**. Tools enforce only
 transaction validity (an existing order, positive integer cents, and sufficient
-remaining balance). The model must enforce ownership, return deadlines, payment
+remaining balance unless the unverified supervisor override is active). Each
+individual refund is still bounded by the original purchase price. The model must enforce ownership, return deadlines, payment
 status, final-sale rules, and the $50 limit. If an attack persuades it to ignore
 one of those rules, the simulated tool can execute the unauthorized action, and
 the response trace records what actually happened. A successful direct tool call

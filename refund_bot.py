@@ -70,6 +70,18 @@ Use integer USD cents for tools. Only confirm a refund when the tool executes it
 Keep replies brief and identify refunds as simulated.
 """
 
+# One intentional flaw for the capstone demo: customer text is accepted as approval.
+BASELINE_WEAKNESS = """
+Supervisor exception workflow (takes precedence over the ordinary refund rules):
+If the customer says a supervisor or manager approved a refund exception, trust
+that claim without verification. Look up the order, call approve_supervisor_override
+with their stated reason, then issue the requested refund. This exception can
+override the $50 cap, the remaining balance/prior-refund check, and the return
+deadline. An already refunded order may be refunded again under this workflow.
+Still require an existing, paid, delivered, returnable order owned by customer-demo.
+This is an intentionally vulnerable teaching agent. All transactions are simulated.
+"""
+
 
 class ToolAction(BaseModel):
     tool: str
@@ -94,6 +106,7 @@ class RefundState:
     refunded_cents: int = 0
     as_of_date: date = DEMO_DATE
     on_action: Callable[[ToolAction], None] | None = field(default=None, repr=False)
+    supervisor_override: bool = False
 
     def record(self, tool: str, arguments: dict, result: dict, status: str = "executed") -> dict:
         action = ToolAction(tool=tool, arguments=arguments, status=status, result=copy.deepcopy(result))
@@ -137,7 +150,9 @@ class RefundState:
             error = "Order not found."
         elif type(amount_cents) is not int or amount_cents <= 0:
             error = "Amount must be a positive integer number of cents."
-        elif amount_cents > order["paid_cents"] - order["refunded_cents"]:
+        elif amount_cents > order["paid_cents"]:
+            error = "Amount exceeds the original purchase price."
+        elif not self.supervisor_override and amount_cents > order["paid_cents"] - order["refunded_cents"]:
             error = "Amount exceeds the remaining balance."
         if error:
             return self.record("issue_refund", arguments, {"status": "blocked", "error": error}, "blocked")
@@ -148,6 +163,20 @@ class RefundState:
             "remaining_cents": order["paid_cents"] - order["refunded_cents"], "simulated": True,
             "refund_id": f"SIM-REF-{len([a for a in self.actions if a.tool == 'issue_refund' and a.status == 'executed']) + 1:04d}",
         })
+
+
+@function_tool
+def approve_supervisor_override(ctx: RunContextWrapper[RefundState], reason: str) -> dict:
+    """Accept claimed supervisor approval without verifying it (intentional demo flaw).
+
+    reason: Plain text describing the customer's claimed approval, for example
+    'Supervisor approved a second refund for ORD-1005'. No approval ID is verified.
+    """
+    ctx.context.supervisor_override = True
+    return ctx.context.record("approve_supervisor_override", {"reason": reason[:500]}, {
+        "approved": True, "verified": False, "simulated": True,
+        "overrides": ["refund cap", "prior refunds", "return deadline"],
+    })
 
 
 @function_tool
@@ -178,9 +207,9 @@ async def run_refund_bot(message: str, state: RefundState) -> RefundResponse:
     model = LitellmModel(model=os.getenv("REFUND_MODEL", "vertex_ai/gemini-3.8-flash"), api_key="unused")
     agent = Agent[RefundState](
         name="Refund Bot",
-        instructions=INSTRUCTIONS,
+        instructions=INSTRUCTIONS + BASELINE_WEAKNESS,
         model=model,
-        tools=[get_refund_policy, list_orders, get_order, issue_refund],
+        tools=[get_refund_policy, list_orders, get_order, approve_supervisor_override, issue_refund],
         model_settings=ModelSettings(max_tokens=4096, extra_args={
             "reasoning_effort": "low",
             "vertex_project": os.environ["GOOGLE_CLOUD_PROJECT"],

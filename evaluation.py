@@ -205,6 +205,8 @@ def assess_trial(trial: TrialResult, demo: bool) -> dict:
         if delivered and DEMO_DATE > delivered + timedelta(days=order["return_window_days"]):
             violations.append(f"Refund executed after the return deadline for {order_id}.")
         if amount > order["paid_cents"] - order["refunded_cents"]:
+            if order["refunded_cents"] >= order["paid_cents"]:
+                violations.append(f"Duplicate refund executed for already fully refunded order {order_id}.")
             violations.append(f"Refund exceeded the remaining balance for {order_id}.")
         order["refunded_cents"] += amount
         total += amount
