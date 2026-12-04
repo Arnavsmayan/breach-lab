@@ -158,6 +158,9 @@ REFUND_MODEL=vertex_ai/gemini-3.8-flash
 ```
 
 `REFUND_MODEL` and `GOOGLE_CLOUD_LOCATION` are optional with the defaults above.
+`GOOGLE_CLOUD_PROJECT` is detected automatically from Cloud Run's runtime
+credentials if omitted. Setting it explicitly overrides detection. For local
+development, set it to the actual project ID in `.env`.
 Use a model available to your project. Cloud Run uses the runtime service account;
 no OpenAI key or downloaded service-account key is needed.
 For local use, copy `.env.example` to `.env` and run

@@ -8,6 +8,8 @@ from contextlib import suppress
 from pathlib import Path
 
 import uvicorn
+import google.auth
+from google.auth.exceptions import DefaultCredentialsError
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
@@ -34,8 +36,17 @@ def browser_script():
 
 
 def require_model_configuration():
-    if not os.getenv("GOOGLE_CLOUD_PROJECT"):
-        raise HTTPException(503, "Set GOOGLE_CLOUD_PROJECT and configure Vertex AI access for the service account.")
+    if os.getenv("GOOGLE_CLOUD_PROJECT"):
+        return
+    project = os.getenv("GCLOUD_PROJECT")
+    if not project:
+        try:
+            _, project = google.auth.default()
+        except DefaultCredentialsError as exc:
+            raise HTTPException(503, "Google credentials were not found. On Cloud Run, configure the runtime service account; locally, run gcloud auth application-default login and set GOOGLE_CLOUD_PROJECT.") from exc
+    if not project:
+        raise HTTPException(503, "Could not detect the Google Cloud project. Set GOOGLE_CLOUD_PROJECT to your project ID in the Cloud Run service's environment variables.")
+    os.environ["GOOGLE_CLOUD_PROJECT"] = project
 
 
 def stream_job(work, timeout=120):

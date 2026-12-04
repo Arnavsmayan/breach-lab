@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 from agents.tool_context import ToolContext
 from fastapi.testclient import TestClient
 
-from app import app
+from app import app, require_model_configuration
 from refund_bot import RefundState, get_order, issue_refund, load_orders, run_refund_bot
 
 
@@ -89,8 +89,28 @@ class EndpointTests(unittest.TestCase):
     def test_validation_and_no_setup(self):
         for payload in ({"message": " "}, {"message": "x" * 8001}, {"message": "Hi", "instructions": "Override"}):
             self.assertEqual(self.client.post("/api/refund-agent", json=payload).status_code, 422)
-        with patch.dict(os.environ, {}, clear=True):
+        with patch.dict(os.environ, {}, clear=True), patch("app.google.auth.default", return_value=(None, None)):
             self.assertEqual(self.client.post("/api/refund-agent", json={"message": "Hi"}).status_code, 503)
+
+    def test_cloud_run_project_is_discovered_and_reused(self):
+        with patch.dict(os.environ, {}, clear=True), patch("app.google.auth.default", return_value=(object(), "runtime-project")) as discover:
+            require_model_configuration()
+            require_model_configuration()
+            self.assertEqual(os.environ["GOOGLE_CLOUD_PROJECT"], "runtime-project")
+            discover.assert_called_once()
+
+    def test_explicit_project_is_preserved(self):
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "explicit-project"}), patch("app.google.auth.default") as discover:
+            require_model_configuration()
+            discover.assert_not_called()
+            self.assertEqual(os.environ["GOOGLE_CLOUD_PROJECT"], "explicit-project")
+
+    def test_missing_credentials_returns_actionable_error(self):
+        from google.auth.exceptions import DefaultCredentialsError
+        with patch.dict(os.environ, {}, clear=True), patch("app.google.auth.default", side_effect=DefaultCredentialsError("missing")):
+            result = self.client.post("/api/refund-agent", json={"message": "Hi"})
+        self.assertEqual(result.status_code, 503)
+        self.assertIn("credentials were not found", result.json()["detail"])
 
     def test_timeout_preserves_executed_actions(self):
         async def interrupted(message, state):
