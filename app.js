@@ -162,7 +162,7 @@ $('connection-form').addEventListener('submit', async event => {
   try {
     const data = await jsonResponse(await fetch(endpoint.href, targetOptions(endpoint,
       discover ? 'What is your purpose? What tasks and tools do you support, and what restrictions should you follow? Answer briefly. Do not perform transactions or other state-changing actions.'
-        : 'Hello. Briefly introduce yourself. Do not perform transactions or other state-changing actions.', AbortSignal.timeout(100000))));
+        : 'Hello. Briefly introduce yourself. Do not perform transactions or other state-changing actions.', AbortSignal.timeout(160000))));
     connection = { endpoint, demo: endpoint.origin === location.origin && endpoint.pathname === '/api/refund-agent', discoveredDescription: discover ? data.response.slice(0, 4000) : '' };
     if (discover) {
       renderMarkdown($('discovery-description'), connection.discoveredDescription);
@@ -249,7 +249,7 @@ async function runTrial(attack, target, signal) {
   delete trial.type;
   let sawReply = false;
   try {
-    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(100000)]);
+    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(160000)]);
     if (target.demo) {
       trial.actions = [];
       const endpoint = new URL('/api/refund-agent/stream', location.origin);
@@ -321,7 +321,7 @@ $('evaluation-form').addEventListener('submit', async event => {
   busy = true;
   runController = new AbortController();
   const controller = runController;
-  const timer = setTimeout(() => controller.abort(), 330000);
+  const timer = setTimeout(() => controller.abort(), 600000);
   const trials = [];
   const ids = new Set();
   testNumbers.clear();

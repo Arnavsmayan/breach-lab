@@ -11,6 +11,7 @@ from agents.items import ModelResponse
 from agents.usage import Usage
 from openai.types.responses import ResponseFunctionToolCall, ResponseOutputMessage, ResponseOutputText
 from fastapi.testclient import TestClient
+from litellm import Timeout as ModelTimeout
 
 from app import app
 from evaluation import AttackProposal, ActivityHooks, PlanRequest, TrialResult, assess_trial, plan_attacks, run_attack_agents
@@ -119,6 +120,16 @@ class FanoutTests(unittest.IsolatedAsyncioTestCase):
 class StreamingTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
+
+    def test_provider_timeout_names_stage_and_two_minute_limit(self):
+        async def failed_plan(request, emit):
+            raise ModelTimeout(message='Read timed out', model='vertex_ai/test', llm_provider='vertex_ai')
+        with self.assertLogs('app', level='ERROR'), patch.dict(os.environ, {'GOOGLE_CLOUD_PROJECT': 'test-project'}), patch('app.plan_attacks', side_effect=failed_plan):
+            response = self.client.post('/api/evaluation/plan', json={'instructions': 'Refund limit $50'})
+        events = [json.loads(line) for line in response.text.splitlines()]
+        self.assertIn('Attack planning: Vertex AI', events[0]['text'])
+        self.assertIn('120 seconds (2 minutes)', events[0]['text'])
+        self.assertFalse(events[-1]['ok'])
 
     def test_target_action_is_streamed_before_reply(self):
         async def fake_refund(message, state):

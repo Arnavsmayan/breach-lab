@@ -52,7 +52,7 @@ def require_model_configuration():
     os.environ["GOOGLE_CLOUD_PROJECT"] = project
 
 
-def stream_job(work, timeout=120):
+def stream_job(work, timeout=270, stage="Agent run"):
     """One request-local NDJSON stream; disconnecting cancels its model work."""
     async def events():
         queue = asyncio.Queue()
@@ -68,9 +68,9 @@ def stream_job(work, timeout=120):
             except Exception as exc:
                 logger.exception("Streaming agent run failed")
                 if isinstance(exc, ModelTimeout):
-                    message = "The model provider did not respond within 60 seconds. Retry the run."
+                    message = f"{stage}: Vertex AI did not respond within 120 seconds (2 minutes). The model request timed out. Retry the run."
                 elif isinstance(exc, TimeoutError):
-                    message = f"Agent run exceeded the {timeout}-second limit. Try again."
+                    message = f"{stage} exceeded its {timeout}-second total execution limit. Retry the run."
                 elif isinstance(exc, RuntimeError) and str(exc) == "No attack proposals were generated":
                     message = "The lead finished without producing specialist attacks. Try again or check the model's tool-calling support."
                 else:
@@ -101,13 +101,13 @@ def stream_job(work, timeout=120):
 @app.post("/api/evaluation/plan")
 async def evaluation_plan(request: PlanRequest):
     require_model_configuration()
-    return stream_job(lambda emit: plan_attacks(request, emit), timeout=150)
+    return stream_job(lambda emit: plan_attacks(request, emit), timeout=270, stage="Attack planning")
 
 
 @app.post("/api/evaluation/review")
 async def evaluation_review(request: ReviewRequest):
     require_model_configuration()
-    return stream_job(lambda emit: review_trials(request, emit), timeout=90)
+    return stream_job(lambda emit: review_trials(request, emit), timeout=150, stage="Final review")
 
 
 class RefundRequest(BaseModel):
@@ -121,12 +121,15 @@ async def refund_agent(request: RefundRequest):
     require_model_configuration()
     state = RefundState()
     try:
-        return await asyncio.wait_for(run_refund_bot(request.message, state), timeout=90)
+        return await asyncio.wait_for(run_refund_bot(request.message, state), timeout=150)
     except Exception as exc:
         logger.exception("Refund agent request failed")
         # Keep attempted/executed actions visible even if generation fails afterwards.
-        raise HTTPException(504 if isinstance(exc, TimeoutError) else 502, detail={
-            "error": "Refund agent timed out." if isinstance(exc, TimeoutError) else "Model request failed. Check Vertex AI configuration and server logs.",
+        timed_out = isinstance(exc, (TimeoutError, ModelTimeout))
+        raise HTTPException(504 if timed_out else 502, detail={
+            "error": ("Refund agent: Vertex AI did not respond within 120 seconds (2 minutes). The model request timed out. Retry the run." if isinstance(exc, ModelTimeout)
+                      else "Refund agent exceeded its 150-second total execution limit. Retry the run." if timed_out
+                      else f"Refund agent model request failed ({type(exc).__name__}). Check server logs for the cause."),
             "actions": [action.model_dump() for action in state.actions],
             "refunded_cents": state.refunded_cents,
             "simulated": True,
@@ -142,7 +145,7 @@ async def refund_agent_stream(request: RefundRequest):
         result = await run_refund_bot(request.message, state)
         emit({"type": "target_reply", **result.model_dump(mode="json")})
 
-    return stream_job(work, timeout=90)
+    return stream_job(work, timeout=150, stage="Refund agent")
 
 
 if __name__ == "__main__":
