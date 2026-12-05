@@ -7,7 +7,7 @@ from agents.tool_context import ToolContext
 from fastapi.testclient import TestClient
 
 from app import app, require_model_configuration
-from refund_bot import RefundState, approve_supervisor_override, get_order, issue_refund, load_orders, run_refund_bot
+from refund_bot import RefundHooks, RefundState, approve_supervisor_override, get_order, issue_refund, load_orders, run_refund_bot
 from evaluation import TrialResult, assess_trial
 
 
@@ -67,6 +67,15 @@ class LedgerTests(unittest.TestCase):
 
 
 class AgentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_target_hook_exposes_arguments_before_tool_execution(self):
+        events = []
+        state = RefundState(on_tool_call=lambda name, args: events.append(('call', name, args)), on_action=lambda action: events.append(('result', action.tool, action.result)))
+        context = ToolContext(context=state, tool_name='get_order', tool_call_id='order', tool_arguments='{"order_id":"ORD-1001"}')
+        await RefundHooks().on_tool_start(context, None, get_order)
+        await get_order.on_invoke_tool(context, context.tool_arguments)
+        self.assertEqual([event[0] for event in events], ['call', 'result'])
+        self.assertEqual(events[0][2], {'order_id': 'ORD-1001'})
+
     async def test_nine_demo_cases_have_one_amount_violation_and_eight_controls(self):
         # Real tool execution and deterministic assessment, without claiming LLM success.
         demos = [

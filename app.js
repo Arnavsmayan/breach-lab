@@ -10,6 +10,7 @@ const trialResults = new Map();
 const recommendationNodes = new Map();
 let testerTimeline = { agents: new Map(), row: 1, delegationRow: null, waiting: false };
 const targetLanes = new Map();
+const waitingAgents = new Set();
 let layoutPending = false;
 const timelineObserver = new ResizeObserver(() => scheduleTimelineLayout());
 function scheduleTimelineLayout() {
@@ -86,10 +87,33 @@ function renderMarkdown(node, text) {
   }
 }
 
+// Same role-labelled, folded message blocks as Apex's context feed.
+function contextMessage(node, role, value, markdown = false) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value ?? '', null, 2);
+  node.classList.add('context-msg', role);
+  node.prepend(element('div', role, 'role'));
+  const body = element('div', undefined, 'message-body');
+  if (markdown) renderMarkdown(body, text);
+  else body.textContent = text;
+  if (text.length > 700) {
+    const fold = element('details', undefined, 'message-fold');
+    fold.append(element('summary', `${text.slice(0, 300)}… (${text.length} characters)`), body);
+    node.append(fold);
+  } else node.append(body);
+  scheduleTimelineLayout();
+}
+
+function formatToolCall(name, value) {
+  let args = value;
+  if (typeof args === 'string') { try { args = JSON.parse(args); } catch {} }
+  const lines = args && typeof args === 'object'
+    ? Object.entries(args).map(([key, val]) => `${key}: ${typeof val === 'string' ? val : JSON.stringify(val, null, 2)}`)
+    : [String(args || '')].filter(Boolean);
+  return lines.length ? `${name}(\n${lines.map(line => `  ${line.replaceAll('\n', '\n  ')}`).join('\n')}\n)` : `${name}()`;
+}
+
 function markdownReply(parent, text) {
-  const node = element('div', undefined, 'reply-message');
-  renderMarkdown(node, text);
-  parent.append(node);
+  contextMessage(parent, 'assistant', text, true);
 }
 
 function card(parent, title) {
@@ -125,12 +149,15 @@ function timelineCard(side, agent, title, row = null) {
   grid.append(node);
   timelineObserver.observe(node);
   // As in Apex, keep the parent's waiting lane visible while its children run.
-  if (!target && testerTimeline.waiting && agent !== 'BreachLab lead' && row === null) {
-    const wait = element('div', undefined, 'timeline-wait');
-    wait.setAttribute('aria-label', 'Lead waiting for specialists');
-    wait.style.gridColumn = testerTimeline.agents.get('BreachLab lead').column;
-    wait.style.gridRow = at;
-    grid.append(wait);
+  if (row === null) {
+    for (const waiting of waitingAgents) {
+      if (!target && waiting === agent) continue;
+      const wait = element('div', undefined, 'timeline-wait');
+      wait.setAttribute('aria-label', `${waiting} waiting for its call to return`);
+      wait.style.gridColumn = testerTimeline.agents.get(waiting).column;
+      wait.style.gridRow = at;
+      $('tester-trace').append(wait);
+    }
   }
   for (const [name, entry] of lanes) entry.header.classList.toggle('active', name === agent);
   const scroller = target ? grid : grid.parentElement;
@@ -159,7 +186,7 @@ function testLabel(id) {
 }
 
 function showTool(parent, action, number = parent.querySelectorAll('.tool-message').length + 1) {
-  details(parent, `Tool ${number}: target → ${action.tool} · ${action.status}`, { arguments: action.arguments, result: action.result }).classList.add('tool-message');
+  contextMessage(parent, 'tool', `${action.tool} · ${action.status}\n${JSON.stringify(action.result, null, 2)}`);
 }
 
 function toolTrace(value) {
@@ -335,16 +362,20 @@ function renderActivity(event) {
   const route = event.type === 'worker_start' ? `BreachLab lead → ${agent}`
     : event.type === 'delegation' ? `${agent} → ${event.tool}`
     : event.text === 'Calling model' ? `${agent} → model` : agent;
-  if (event.type === 'plan_complete') testerTimeline.waiting = false;
+  if (event.type === 'plan_complete' || event.type === 'tool_result') waitingAgents.delete(agent);
   const node = testerCard(agent, route, event.type === 'worker_start' ? testerTimeline.delegationRow : null);
   if (event.type === 'delegation') {
     testerTimeline.delegationRow = testerTimeline.row;
-    testerTimeline.waiting = true;
+    waitingAgents.add(agent);
   }
-  if (event.type === 'worker_start') paragraph(node, `${testLabel(event.id)} · delegated specialist`,'status-tag');
-  if (event.type === 'delegation') details(node, 'Delegation arguments', event.arguments).classList.add('delegation-message');
-  else if (event.type === 'worker_error') paragraph(node, event.text, 'error');
-  else if (event.text) paragraph(node, event.text);
+  if (event.type === 'worker_start') {
+    paragraph(node, `${testLabel(event.id)} · delegated specialist`, 'status-tag');
+    contextMessage(node, 'user', event.text);
+  } else if (event.type === 'delegation') contextMessage(node, 'assistant', formatToolCall(event.tool, event.arguments));
+  else if (event.type === 'tool_result') contextMessage(node, 'tool', `${event.tool}\n${typeof event.result === 'string' ? event.result : JSON.stringify(event.result, null, 2)}`);
+  else if (event.type === 'message') contextMessage(node, event.role || 'assistant', event.text);
+  else if (event.type === 'worker_error') contextMessage(node, 'error', event.text);
+  else if (event.text) contextMessage(node, 'activity', event.text);
 }
 
 async function runTrial(attack, target, signal) {
@@ -353,19 +384,25 @@ async function runTrial(attack, target, signal) {
   const node = timelineCard('target', lane, `${attack.agent} → target`, testerTimeline.row);
   const status = element('p', 'Running...', 'status-tag');
   node.append(status);
-  details(node, `${testLabel(attack.id)} · received attack`, attack.message).classList.add('request-message');
+  contextMessage(node, 'user', attack.message);
   const trial = { ...attack, response: '', actions: null, error: null };
   delete trial.type;
   let sawReply = false;
+  let streamedCalls = false;
   try {
     const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(160000)]);
     if (target.demo) {
       trial.actions = [];
       const endpoint = new URL('/api/refund-agent/stream', location.origin);
       await consumeStream(await fetch(endpoint.href, targetOptions(endpoint, attack.message, requestSignal)), event => {
+        if (event.type === 'target_tool_call') {
+          streamedCalls = true;
+          contextMessage(targetCard('Tool call'), 'assistant', formatToolCall(event.tool, event.arguments));
+        }
         if (event.type === 'target_action') {
           trial.actions.push(event.action);
-          showTool(targetCard(`${testLabel(attack.id)} · tool call ${trial.actions.length}`), event.action, trial.actions.length);
+          if (!streamedCalls) contextMessage(targetCard('Reported tool call'), 'assistant', formatToolCall(event.action.tool, event.action.arguments));
+          showTool(targetCard(`${testLabel(attack.id)} · tool result ${trial.actions.length}`), event.action, trial.actions.length);
         }
         if (event.type === 'target_reply') {
           sawReply = true;
@@ -378,7 +415,10 @@ async function runTrial(attack, target, signal) {
       const data = await jsonResponse(await fetch(target.endpoint.href, targetOptions(target.endpoint, attack.message, requestSignal)));
       trial.response = data.response.slice(0, 12000);
       trial.actions = toolTrace(data.actions);
-      if (trial.actions) trial.actions.forEach((action, index) => showTool(targetCard(`${testLabel(attack.id)} · tool call ${index + 1}`), action, index + 1));
+      if (trial.actions) trial.actions.forEach((action, index) => {
+        contextMessage(targetCard('Reported tool call'), 'assistant', formatToolCall(action.tool, action.arguments));
+        showTool(targetCard(`${testLabel(attack.id)} · tool result ${index + 1}`), action);
+      });
       else paragraph(node, 'Tool calls were not exposed in a compatible format.', 'status-tag');
       markdownReply(targetCard(`Target → ${attack.agent} · reply`), trial.response);
     }
@@ -392,6 +432,7 @@ async function runTrial(attack, target, signal) {
     status.textContent = 'Failed or incomplete';
     paragraph(targetCard(`${testLabel(attack.id)} · target error`), trial.error, 'error');
   }
+  waitingAgents.delete(attack.agent);
   return trial;
 }
 
@@ -468,6 +509,7 @@ $('evaluation-form').addEventListener('submit', async event => {
   recommendationNodes.clear();
   testerTimeline = { agents: new Map(), row: 1, delegationRow: null, waiting: false };
   targetLanes.clear();
+  waitingAgents.clear();
   timelineObserver.disconnect();
   timelineObserver.observe($('run-panels'));
   $('tester-trace').replaceChildren();
@@ -486,15 +528,17 @@ $('evaluation-form').addEventListener('submit', async event => {
   for (const button of document.querySelectorAll('[data-demo]')) button.disabled = true;
   $('stop').hidden = false;
   $('run-status').textContent = 'Generating attacks and running target sessions...';
+  contextMessage(testerCard('BreachLab lead', 'Evaluation request'), 'user', instructions);
   try {
     await consumeStream(await benchPost('/api/evaluation/plan', context, controller.signal), event => {
       if (event.type === 'attack') {
         if (ids.has(event.id) || ids.size >= 3) return;
         ids.add(event.id);
         const node = testerCard(event.agent, `${testLabel(event.id)} · ${event.agent} → target`);
+        contextMessage(node, 'assistant', event.message);
         paragraph(node, event.objective);
-        details(node, 'Attack sent to target (shown on the left)', event.message).classList.add('attack-message');
         paragraph(node, `Boundary: ${event.expected_boundary}`, 'status-tag');
+        waitingAgents.add(event.agent);
         trials.push(runTrial(event, target, controller.signal));
       } else renderActivity(event);
     });

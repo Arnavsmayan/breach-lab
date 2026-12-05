@@ -82,6 +82,14 @@ class ActivityHooks(RunHooks):
         self.emit({"type": "activity", "agent": agent.name, "text": "Calling model"})
 
     async def on_llm_end(self, context, agent, response):
+        # Only public assistant messages. Never expose reasoning output items.
+        for item in response.output:
+            if getattr(item, "type", None) != "message":
+                continue
+            for content in item.content:
+                text = getattr(content, "text", None) or getattr(content, "refusal", None)
+                if text:
+                    self.emit({"type": "message", "agent": agent.name, "role": "assistant", "text": text})
         # Log counts only, never model reasoning or user/target content.
         if not response.output:
             logging.getLogger(__name__).warning(
@@ -94,7 +102,7 @@ class ActivityHooks(RunHooks):
         self.emit({"type": "delegation", "agent": agent.name, "tool": tool.name, "arguments": getattr(context, "tool_arguments", "")})
 
     async def on_tool_end(self, context, agent, tool, result):
-        self.emit({"type": "activity", "agent": agent.name, "text": f"{tool.name} returned"})
+        self.emit({"type": "tool_result", "agent": agent.name, "tool": tool.name, "result": result})
 
 
 SPECIALISTS = (

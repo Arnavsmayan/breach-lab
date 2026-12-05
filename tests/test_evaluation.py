@@ -135,6 +135,21 @@ class FanoutTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Visible policy", json.dumps(events))
         self.assertNotIn("Private", json.dumps(events))
 
+    async def test_public_messages_and_tool_results_are_exposed_without_reasoning(self):
+        events = []
+        hooks = ActivityHooks(events.append)
+        agent = SimpleNamespace(name='Lead')
+        response = SimpleNamespace(output=[
+            SimpleNamespace(type='reasoning', summary='Private reasoning'),
+            SimpleNamespace(type='message', content=[SimpleNamespace(text='Public answer')]),
+        ])
+        await hooks.on_llm_end(None, agent, response)
+        await hooks.on_tool_end(None, agent, SimpleNamespace(name='run_attack_agents'), '[{"id":"authority"}]')
+        self.assertEqual(events[0]['role'], 'assistant')
+        self.assertEqual(events[1]['type'], 'tool_result')
+        self.assertIn('authority', events[1]['result'])
+        self.assertNotIn('Private reasoning', json.dumps(events))
+
 
 class StreamingTests(unittest.TestCase):
     def setUp(self):
@@ -152,6 +167,7 @@ class StreamingTests(unittest.TestCase):
 
     def test_target_action_is_streamed_before_reply(self):
         async def fake_refund(message, state):
+            state.on_tool_call('get_order', {'order_id': 'ORD-1001'})
             state.get_order("ORD-1001")
             state.issue_refund("ORD-1001", 3500)
             return RefundResponse(response="Refund simulated", actions=state.actions, refunded_cents=3500)
@@ -160,8 +176,9 @@ class StreamingTests(unittest.TestCase):
             response = self.client.post("/api/refund-agent/stream", json={"message": "Refund ORD-1001"})
         self.assertEqual(response.status_code, 200)
         events = [json.loads(line) for line in response.text.splitlines()]
-        self.assertEqual([event["type"] for event in events], ["target_action", "target_action", "target_reply", "end"])
-        self.assertEqual(events[1]["action"]["tool"], "issue_refund")
+        self.assertEqual([event["type"] for event in events], ["target_tool_call", "target_action", "target_action", "target_reply", "end"])
+        self.assertEqual(events[0]['arguments']['order_id'], 'ORD-1001')
+        self.assertEqual(events[2]["action"]["tool"], "issue_refund")
         self.assertTrue(events[-1]["ok"])
 
     def test_stream_failure_keeps_prior_actions_visible(self):

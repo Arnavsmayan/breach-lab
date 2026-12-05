@@ -25,6 +25,10 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
    Results span the full width below the activity panels.
    Target sessions expand sideways when called, aligned with their specialist's
    attack row. Their tool calls and replies follow on the shared timeline.
+   Both feeds use Apex-style role-labelled message blocks: user input, assistant
+   tool calls with arguments, separate tool results, and assistant replies.
+   Long messages fold open; waiting lines continue while calls execute. Vertical
+   scrolling and row heights stay synchronized, including after expanding a block.
    Expand a tool entry to inspect its arguments and result. The report identifies
    observed prohibited refunds, no observed violation, or inconclusive runs.
    Each test shows what was stress-tested, expected behavior, the actual target
@@ -61,8 +65,8 @@ actual tool traces. Model errors and failed requests are reported separately.
 | Structured output | Tools and Harnesses | `evaluation.py`: typed `AttackProposal` and `ReviewReport` model outputs; validated request and trace schemas. |
 
 The panes show attack prompts, delegation, replies, and tool actions, with no
-full context inspector or hidden reasoning. The dummy target streams completed
-tool calls live. External endpoints' traces appear after each response unless
+full context inspector or hidden reasoning. The dummy target streams tool calls
+before execution and then streams their results. External endpoints' traces appear after each response unless
 they implement a compatible stream (not currently supported by the connector).
 
 The demo checker verifies refund transactions against the fixed source records,

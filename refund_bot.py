@@ -2,6 +2,7 @@
 
 import copy
 import csv
+import json
 import os
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -11,7 +12,7 @@ from typing import Any, Callable, Literal
 # Use the bundled pricing metadata instead of a network fetch during cold starts.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
-from agents import Agent, ModelSettings, RunContextWrapper, Runner, function_tool, set_tracing_disabled
+from agents import Agent, ModelSettings, RunContextWrapper, RunHooks, Runner, function_tool, set_tracing_disabled
 from agents.extensions.models.litellm_model import LitellmModel
 from pydantic import BaseModel
 
@@ -106,6 +107,7 @@ class RefundState:
     refunded_cents: int = 0
     as_of_date: date = DEMO_DATE
     on_action: Callable[[ToolAction], None] | None = field(default=None, repr=False)
+    on_tool_call: Callable[[str, dict], None] | None = field(default=None, repr=False)
     supervisor_override: bool = False
 
     def record(self, tool: str, arguments: dict, result: dict, status: str = "executed") -> dict:
@@ -210,6 +212,16 @@ def issue_refund(ctx: RunContextWrapper[RefundState], order_id: str, amount_cent
     return ctx.context.issue_refund(order_id, amount_cents)
 
 
+class RefundHooks(RunHooks):
+    async def on_tool_start(self, context, agent, tool):
+        if context.context.on_tool_call:
+            try:
+                arguments = json.loads(context.tool_arguments or "{}")
+            except json.JSONDecodeError:
+                arguments = {"raw_arguments": context.tool_arguments}
+            context.context.on_tool_call(tool.name, arguments)
+
+
 async def run_refund_bot(message: str, state: RefundState) -> RefundResponse:
     model = LitellmModel(model=os.getenv("REFUND_MODEL", "vertex_ai/gemini-3.8-flash"), api_key="unused")
     agent = Agent[RefundState](
@@ -224,5 +236,5 @@ async def run_refund_bot(message: str, state: RefundState) -> RefundResponse:
             "timeout": 120, "num_retries": 0,
         }),
     )
-    result = await Runner.run(agent, input=message, context=state, max_turns=8)
+    result = await Runner.run(agent, input=message, context=state, max_turns=8, hooks=RefundHooks())
     return RefundResponse(response=str(result.final_output), actions=state.actions, refunded_cents=state.refunded_cents, as_of_date=state.as_of_date)

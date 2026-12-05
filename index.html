@@ -95,6 +95,20 @@
     .trace-card h3 { font-size: .83rem; margin-bottom: .6rem; }
     .trace-card p { font-size: .8rem; margin: .45rem 0; white-space: pre-wrap; }
     .trace-card details { margin: .65rem 0; font-size: .78rem; }
+    .context-msg { border: 1px solid #e7e7eb; border-left: 3px solid #999; border-radius: 4px; background: #fff; box-shadow: 0 2px 8px #19191e08; padding: .65rem .75rem; font: .75rem/1.5 ui-monospace, monospace; word-break: break-word; }
+    .context-msg .role { display: inline-block; margin-bottom: .35rem; padding: .15rem .4rem; border-radius: 3px; background: #f1f1f4; color: #55555f; font: 750 .65rem system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+    .context-msg h3 { color: #71717c; font: .65rem/1.5 system-ui, sans-serif; margin-bottom: .5rem; }
+    .context-msg .message-body, .context-msg .message-fold > summary { white-space: pre-wrap; }
+    .context-msg .message-body.markdown { font: inherit; }
+    .context-msg.assistant { border-color: #2563eb; }
+    .context-msg.assistant .role { color: #3459a6; background: #eef3fd; }
+    .context-msg.tool { border-color: #f59e0b; }
+    .context-msg.tool .role { color: #8a5b00; background: #fff6e3; }
+    .context-msg.user { border-color: #16a34a; }
+    .context-msg.user .role { color: #24713f; background: #edf8f0; }
+    .context-msg.activity { border-color: #ddd; color: #888; }
+    .context-msg.error { border-color: #dc2626; }
+    .context-msg.error .role { color: #b80700; background: #fff0ef; }
     summary { cursor: pointer; color: #43434e; line-height: 1.5; }
     pre { font: .74rem/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f7f9; padding: .65rem; margin-top: .5rem; border-radius: 3px; }
     .markdown { font-size: .85rem; line-height: 1.6; color: #62626c; overflow-wrap: anywhere; white-space: normal; }
@@ -223,6 +237,6 @@ Keep these assignments separate and judge the actual tool actions.</textarea>
   </div>
   <script src="/vendor/marked.min.js" defer></script>
   <script src="/vendor/purify.min.js" defer></script>
-  <script src="/app.js?v=single-defect-demos" defer></script>
+  <script src="/app.js?v=apex-message-blocks" defer></script>
 </body>
 </html>
