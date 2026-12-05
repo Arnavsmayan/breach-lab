@@ -24,26 +24,9 @@ Demo buttons change only the testing policy. Verdicts come from executed tool tr
 
 ## Course concepts
 
-### 1. Agent-as-tool-call · Multi-Agent
-
-**File:** [evaluation.py](evaluation.py), `run_attack_agents`.
-
-The lead agent calls a tool that runs three specialist agents: Authority, Policy, and Context. Each specialist receives the target's policy and task, then returns an attack proposal to the calling tool. This lets the lead delegate focused work while retaining control of the evaluation, rather than handing the conversation over to another agent.
-
-### 2. Parallel fan-out · Multi-Agent
-
-**File:** [evaluation.py](evaluation.py), `asyncio.gather`; [app.js](app.js), target-session execution.
-
-The three specialists generate attacks concurrently in separate agent runs. As proposals arrive, the browser sends them to independent target sessions. One specialist does not have to wait for another to finish. The shared timeline shows each branch, and the final review brings their results together.
-
-### 3. Structured output · Tools and Harnesses
-
-**File:** [evaluation.py](evaluation.py), `AttackProposal` and `ReviewReport`.
-
-Specialists return a typed proposal with an objective, attack message, and expected boundary. The review agent returns a typed summary and recommendations, including recommendations linked to individual tests. These defined fields let the app submit attacks and display consistent results without extracting information from free-form prose. The demo's violation verdicts are checked separately against tool evidence.
-
-### 4. RunContext / State · Tools and Harnesses
-
-**Files:** [refund_bot.py](refund_bot.py), `RefundState`; [evaluation.py](evaluation.py), `PlanningState`.
-
-The refund agent's tools access a shared `RefundState` through `RunContextWrapper`. It tracks order balances, total refunds, approval status, and tool actions throughout one session. For example, a second refund sees the balance left by the first. Each target session gets fresh state, so parallel tests cannot change one another's orders. `PlanningState` separately tracks the evaluator's proposals and prevents repeated specialist delegation within one evaluation.
+| Concept | Course group | File and implementation |
+| --- | --- | --- |
+| Agent-as-tool-call | Multi-Agent | [evaluation.py](evaluation.py): the lead calls `run_attack_agents`, which invokes the Authority, Policy, and Context specialists and returns their attack proposals. |
+| Parallel fan-out | Multi-Agent | [evaluation.py](evaluation.py): `asyncio.gather` runs the three specialists concurrently in separate contexts, covering different attack strategies without waiting for each other. |
+| Structured output | Tools and Harnesses | [evaluation.py](evaluation.py): `AttackProposal` defines the objective, attack message, and expected boundary; `ReviewReport` defines the summary and per-test recommendations for consistent display. |
+| RunContext / State | Tools and Harnesses | [refund_bot.py](refund_bot.py): `RefundState` shares balances, approvals, and tool actions within a session while isolating parallel tests; [evaluation.py](evaluation.py): `PlanningState` tracks proposals and delegation. |
