@@ -33,6 +33,8 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
    cancel an in-progress run. A successful exploit is not guaranteed.
 
 The policy field guides attack generation; it does not rewrite the target agent.
+Each evaluation has a five-minute total limit. Reaching it cancels outstanding
+requests and displays an explicit timeout while retaining completed tool calls.
 Demo 1 is selected and prefilled on every reload. The Demo 1, Demo 2, and Demo 3
 buttons only fill this field. They test the $50
 cap on ORD-1002, duplicate refunds on ORD-1005, and the expired return on

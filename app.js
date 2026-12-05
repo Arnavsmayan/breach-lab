@@ -424,7 +424,8 @@ $('evaluation-form').addEventListener('submit', async event => {
   busy = true;
   runController = new AbortController();
   const controller = runController;
-  const timer = setTimeout(() => controller.abort(), 600000);
+  let runTimedOut = false;
+  const timer = setTimeout(() => { runTimedOut = true; controller.abort(); }, 300000);
   const trials = [];
   const ids = new Set();
   testNumbers.clear();
@@ -478,8 +479,9 @@ $('evaluation-form').addEventListener('submit', async event => {
   } catch (error) {
     controller.abort();
     await Promise.allSettled(trials);
-    $('run-status').textContent = connectionError(error);
-    paragraph(testerCard('BreachLab lead'), connectionError(error), 'error');
+    const message = runTimedOut ? 'Evaluation reached its 5-minute total time limit. Completed tool calls remain visible. Retry the run.' : connectionError(error);
+    $('run-status').textContent = message;
+    paragraph(testerCard('BreachLab lead'), message, 'error');
     if (assessments.size) updateVerdict(true);
   } finally {
     clearTimeout(timer);
