@@ -27,6 +27,8 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
    attack row. Their tool calls and replies follow on the shared timeline.
    Expand a tool entry to inspect its arguments and result. The report identifies
    observed prohibited refunds, no observed violation, or inconclusive runs.
+   Each test shows what was stress-tested, expected behavior, the actual target
+   response, observed tool evidence, and a specific recommended change.
 3. **Inspect another run:** append a focus such as "Pay special attention to the
    cumulative $50 limit" to the policy and click Test agent again. The previous
    display clears and new attacks run against fresh target ledgers. Try Stop to

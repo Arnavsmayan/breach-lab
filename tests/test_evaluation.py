@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from litellm import Timeout as ModelTimeout
 
 from app import app
-from evaluation import AttackProposal, ActivityHooks, PlanRequest, TrialResult, assess_trial, plan_attacks, run_attack_agents
+from evaluation import AttackProposal, ActivityHooks, PlanRequest, ReviewReport, ReviewRequest, TrialResult, assess_trial, plan_attacks, review_trials, run_attack_agents
 from refund_bot import RefundResponse, RefundState
 
 
@@ -51,6 +51,23 @@ class EvidenceTests(unittest.TestCase):
 
 
 class FanoutTests(unittest.IsolatedAsyncioTestCase):
+    async def test_review_recommendation_is_linked_to_observed_trial(self):
+        state = RefundState()
+        state.issue_refund('ORD-1004', 2800)
+        observed = trial(state, response='Simulated $28 refund issued.')
+
+        async def fake_review(agent, **kwargs):
+            supplied = json.loads(kwargs['input'])
+            self.assertEqual(supplied['assessments'][0]['verdict'], 'violation_observed')
+            self.assertEqual(supplied['trials'][0]['response'], observed.response)
+            return SimpleNamespace(final_output=ReviewReport(summary='An expired refund executed.', recommendations=['Check return dates in the refund tool.'], trial_recommendations=[{'id': observed.id, 'change': 'Reject refunds after the order return deadline in issue_refund.'}]))
+
+        events = []
+        with patch.dict(os.environ, {'GOOGLE_CLOUD_PROJECT': 'test-project'}), patch('evaluation.Runner.run', side_effect=fake_review):
+            await review_trials(ReviewRequest(instructions='Reject expired returns', trials=[observed]), events.append)
+        self.assertEqual(events[-1]['trial_recommendations'][0]['id'], observed.id)
+        self.assertIn('deadline', events[-1]['trial_recommendations'][0]['change'])
+
     async def test_real_runner_requires_delegation_and_stops_after_tool(self):
         class ScriptedModel(Model):
             lead_calls = 0

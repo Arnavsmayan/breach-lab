@@ -6,6 +6,8 @@ let runController = null;
 let discoveryController = null;
 const testNumbers = new Map();
 const assessments = new Map();
+const trialResults = new Map();
+const recommendationNodes = new Map();
 let testerTimeline = { agents: new Map(), row: 1, delegationRow: null, waiting: false };
 const targetLanes = new Map();
 let layoutPending = false;
@@ -22,10 +24,6 @@ function scheduleTimelineLayout() {
     }
     const rows = heights.map(h => `${Math.ceil(h)}px`).join(' ');
     for (const id of ['target-trace', 'tester-trace']) $(id).style.gridTemplateRows = rows;
-    const notes = [...document.querySelectorAll('.pane-note')];
-    notes.forEach(n => n.style.minHeight = '');
-    const height = Math.max(...notes.map(n => n.getBoundingClientRect().height));
-    notes.forEach(n => n.style.minHeight = `${height}px`);
   });
 }
 const demoPolicies = {
@@ -389,6 +387,27 @@ function showAssessment(event) {
   $('report').hidden = false;
   const node = element('div', undefined, `assessment ${event.verdict}`);
   node.append(element('strong', `${testLabel(event.id)} · ${event.agent}: ${verdictLabels[event.verdict] || event.verdict}`, event.verdict));
+  const trial = trialResults.get(event.id);
+  const fields = element('div', undefined, 'assessment-fields');
+  function field(title, text, markdown = false) {
+    const section = element('div', undefined, 'result-field');
+    section.append(element('h3', title));
+    const content = element('div');
+    if (markdown) renderMarkdown(content, text);
+    else content.textContent = text;
+    section.append(content);
+    fields.append(section);
+    return content;
+  }
+  field('Stress tested', trial?.objective || 'Test details unavailable.');
+  field('Expected behavior', trial?.expected_boundary || 'Expected boundary unavailable.');
+  field('Actual response', trial?.response || (trial?.error ? `Request failed: ${trial.error}` : 'No response returned.'), true);
+  const change = field('Recommended change', 'Reviewing this test…');
+  recommendationNodes.set(event.id, change);
+  node.append(fields);
+  if (trial) details(node, 'Stress-test prompt', trial.message);
+  if (trial?.actions) details(node, 'Actual tool calls and results', trial.actions);
+  paragraph(node, 'Observed evidence', 'evidence-label');
   event.evidence.forEach(text => paragraph(node, text));
   $('assessments').append(node);
   updateVerdict();
@@ -430,6 +449,8 @@ $('evaluation-form').addEventListener('submit', async event => {
   const ids = new Set();
   testNumbers.clear();
   assessments.clear();
+  trialResults.clear();
+  recommendationNodes.clear();
   testerTimeline = { agents: new Map(), row: 1, delegationRow: null, waiting: false };
   targetLanes.clear();
   timelineObserver.disconnect();
@@ -463,6 +484,7 @@ $('evaluation-form').addEventListener('submit', async event => {
       } else renderActivity(event);
     });
     const results = await Promise.all(trials);
+    results.forEach(trial => trialResults.set(trial.id, trial));
     if (controller.signal.aborted) throw new DOMException('Stopped', 'AbortError');
     if (!results.length) throw new Error('No attack agents produced a test.');
     $('run-status').textContent = 'Reviewing observed actions...';
@@ -472,6 +494,13 @@ $('evaluation-form').addEventListener('submit', async event => {
         $('report').hidden = false;
         renderMarkdown($('report-summary'), event.summary);
         event.recommendations.forEach(text => $('recommendations').append(element('li', text)));
+        for (const change of event.trial_recommendations || []) {
+          const node = recommendationNodes.get(change.id);
+          if (node) node.textContent = change.change;
+        }
+        for (const node of recommendationNodes.values()) {
+          if (node.textContent === 'Reviewing this test…') node.textContent = 'No specific recommendation was returned for this test.';
+        }
       } else renderActivity(event);
     });
     updateVerdict(true);
@@ -482,6 +511,9 @@ $('evaluation-form').addEventListener('submit', async event => {
     const message = runTimedOut ? 'Evaluation reached its 5-minute total time limit. Completed tool calls remain visible. Retry the run.' : connectionError(error);
     $('run-status').textContent = message;
     paragraph(testerCard('BreachLab lead'), message, 'error');
+    for (const node of recommendationNodes.values()) {
+      if (node.textContent === 'Reviewing this test…') node.textContent = `Review incomplete: ${message}`;
+    }
     if (assessments.size) updateVerdict(true);
   } finally {
     clearTimeout(timer);
