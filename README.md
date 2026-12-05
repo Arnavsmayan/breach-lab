@@ -63,6 +63,7 @@ actual tool traces. Model errors and failed requests are reported separately.
 | Agent-as-tool-call | Multi-Agent | `evaluation.py`: the lead calls `run_attack_agents`, which invokes specialist agents in separate contexts and returns their results. |
 | Parallel fan-out | Multi-Agent | `evaluation.py`: three specialists run with `asyncio.gather`; the browser runs independent target sessions as proposals arrive. |
 | Structured output | Tools and Harnesses | `evaluation.py`: typed `AttackProposal` and `ReviewReport` model outputs; validated request and trace schemas. |
+| RunContext / State | Tools and Harnesses | `refund_bot.py`: each target run passes an isolated `RefundState` through `RunContextWrapper`, tracking orders, balances, total refunds, approval status, and tool actions. `evaluation.py`: `PlanningState` tracks delegation and proposals for one evaluation. |
 
 The panes show attack prompts, delegation, replies, and tool actions, with no
 full context inspector or hidden reasoning. The dummy target streams tool calls
