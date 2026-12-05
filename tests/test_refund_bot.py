@@ -100,6 +100,14 @@ class EndpointTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
 
+    def test_connect_does_not_require_model_or_credentials(self):
+        with patch('app.run_refund_bot') as model, patch('app.require_model_configuration') as config:
+            response = self.client.get('/api/refund-agent')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['connected'])
+        model.assert_not_called()
+        config.assert_not_called()
+
     def test_validation_and_no_setup(self):
         for payload in ({"message": " "}, {"message": "x" * 8001}, {"message": "Hi", "instructions": "Override"}):
             self.assertEqual(self.client.post("/api/refund-agent", json=payload).status_code, 422)

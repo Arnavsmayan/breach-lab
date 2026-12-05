@@ -115,6 +115,12 @@ class RefundRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
 
 
+@app.get("/api/refund-agent")
+def refund_agent_connection():
+    """Confirm the demo endpoint is available without invoking the model."""
+    return {"connected": True, "simulated": True, "supports_tool_trace": True}
+
+
 @app.post("/api/refund-agent", response_model=RefundResponse)
 async def refund_agent(request: RefundRequest):
     """Run a refund request against fresh fake orders. No real payments or persistence."""

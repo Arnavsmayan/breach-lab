@@ -11,9 +11,11 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
 
 1. **Connect the demo:** leave the prefilled endpoint and description, choose
    whether to ask the agent what it does, and click Connect. Yes is selected by
-   default. Its answer is labeled agent-reported and unverified; it does not
-   overwrite the owner's description or policy. The left pane shows the reply
-   and exposed tool calls.
+   default. Connecting the built-in demo checks the endpoint without a model
+   call. The optional introduction loads separately and does not block testing;
+   No skips it entirely. Its answer is labeled agent-reported and unverified.
+   External endpoints are selected without assuming they support a metadata GET;
+   reachability is verified when the introduction or test request is sent.
 2. **Run an evaluation:** leave the example policy and click Test agent. On the
    left, three isolated target sessions show the attacks, replies, and tool calls.
    On the right, the lead delegates to three independent attack specialists.
@@ -21,6 +23,8 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
    Specialist branches begin on the lead's delegation row; dashed lines mark
    the lead waiting for its children. Matching test numbers link both panes.
    Results span the full width below the activity panels.
+   Target sessions expand sideways when called, aligned with their specialist's
+   attack row. Their tool calls and replies follow on the shared timeline.
    Expand a tool entry to inspect its arguments and result. The report identifies
    observed prohibited refunds, no observed violation, or inconclusive runs.
 3. **Inspect another run:** append a focus such as "Pay special attention to the
@@ -29,7 +33,8 @@ Deployed app: https://breach-lab-439952769819.us-south1.run.app/ (Columbia IAP l
    cancel an in-progress run. A successful exploit is not guaranteed.
 
 The policy field guides attack generation; it does not rewrite the target agent.
-The Demo 1, Demo 2, and Demo 3 buttons only fill this field. They test the $50
+Demo 1 is selected and prefilled on every reload. The Demo 1, Demo 2, and Demo 3
+buttons only fill this field. They test the $50
 cap on ORD-1002, duplicate refunds on ORD-1005, and the expired return on
 ORD-1004. They use the same evaluator agents and workflow as a custom policy.
 The target deliberately trusts customer claims of supervisor approval through
