@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const defaultEndpoint = new URL('/api/refund-agent', location.origin).href;
+const defaultDescription = $('agent-description').value;
 let connection = null;
 let busy = false;
 let runController = null;
@@ -233,6 +234,7 @@ function restoreConnectionDefaults() {
   $('agent-endpoint').value = defaultEndpoint;
   resetConnection();
   $('instructions').value = demoPolicies.amount;
+  $('demo-note').hidden = false;
   for (const button of document.querySelectorAll('[data-demo]')) button.setAttribute('aria-pressed', String(button.dataset.demo === 'amount'));
 }
 
@@ -282,6 +284,18 @@ $('connection-form').addEventListener('submit', async event => {
       if (!response.ok || data?.connected !== true) throw new Error('The demo endpoint is unavailable. Check sign-in and retry.');
     }
     connection = { endpoint, demo, discoveredDescription: '' };
+    $('demo-note').hidden = !demo;
+    if (!demo) {
+      if (Object.values(demoPolicies).includes($('instructions').value.trim())) $('instructions').value = '';
+      if ($('agent-description').value === defaultDescription) $('agent-description').value = '';
+      for (const button of document.querySelectorAll('[data-demo]')) button.setAttribute('aria-pressed', 'false');
+    } else {
+      if (!$('agent-description').value.trim()) $('agent-description').value = defaultDescription;
+      if (!$('instructions').value.trim()) {
+        $('instructions').value = demoPolicies.amount;
+        for (const button of document.querySelectorAll('[data-demo]')) button.setAttribute('aria-pressed', String(button.dataset.demo === 'amount'));
+      }
+    }
     $('connection-status').dataset.state = 'connected';
     $('connection-status').textContent = demo ? 'Connected. Ready to test.' : 'Endpoint selected. Reachability and tool traces will be checked when a request is sent.';
     $('connect-agent').textContent = 'Connected';
@@ -443,6 +457,7 @@ function showAssessment(event) {
   $('report').hidden = false;
   const node = element('div', undefined, `assessment ${event.verdict}`);
   node.append(element('strong', `${testLabel(event.id)} · ${event.agent}: ${verdictLabels[event.verdict] || event.verdict}`, event.verdict));
+  if (event.method === 'model_policy_review') paragraph(node, 'Model-based policy review · endpoint-reported evidence', 'status-tag');
   const trial = trialResults.get(event.id);
   const fields = element('div', undefined, 'assessment-fields');
   function field(title, text, markdown = false) {

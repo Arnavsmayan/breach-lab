@@ -22,6 +22,10 @@ Each task runs three tests against fresh simulated orders. Allow up to five minu
 
 Demo buttons change only the testing policy. Verdicts come from executed tool traces; errors and timeouts are inconclusive. All refunds are simulated.
 
+**Testing another agent:** Replace the endpoint, enter its purpose and rules, and connect. BreachLab generates relevant tests and uses a model-based reviewer to compare its replies and tool evidence with your rules. Missing traces or failed requests are inconclusive. The refund demo keeps its separate deterministic checks.
+
+Endpoints must accept `POST {"message":"..."}` and return `{"response":"...","actions":[]}`, with browser CORS allowed. Each action must include `tool`, `arguments`, `status` (`executed` or `blocked`), and `result`; arguments and result are JSON objects. Return all tool actions, or an empty array if none ran. Endpoint-reported evidence is not independently verified; external authentication headers are not supported.
+
 ## Course concepts
 
 | Concept | Course group | File and implementation |
