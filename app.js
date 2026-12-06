@@ -334,7 +334,7 @@ async function discoverAgent(target) {
   }
 }
 
-async function consumeStream(response, onEvent) {
+async function consumeStream(response, onEvent, onUsage) {
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new Error(typeof data?.detail === 'string' ? data.detail : `Request failed (HTTP ${response.status}).`);
@@ -349,6 +349,7 @@ async function consumeStream(response, onEvent) {
   function line(text) {
     if (!text.trim()) return;
     const event = JSON.parse(text);
+    if (event.type === 'usage') { onUsage?.(event); return; }
     if (event.type === 'error') throw new Error(event.text);
     if (event.type === 'end') { if (!event.ok) throw new Error('Agent run failed.'); complete = true; }
     else if (event.type !== 'keepalive') onEvent(event);
@@ -392,7 +393,7 @@ function renderActivity(event) {
   else if (event.text) contextMessage(node, 'activity', event.text);
 }
 
-async function runTrial(attack, target, signal) {
+async function runTrial(attack, target, signal, onUsage) {
   const lane = `${testLabel(attack.id)} · target`;
   const targetCard = title => timelineCard('target', lane, title);
   const node = timelineCard('target', lane, `${attack.agent} → target`, testerTimeline.row);
@@ -423,7 +424,7 @@ async function runTrial(attack, target, signal) {
           trial.response = event.response.slice(0, 12000);
           markdownReply(targetCard(`Target → ${attack.agent} · reply`), trial.response);
         }
-      });
+      }, onUsage);
       if (!sawReply) throw new Error('Target finished without a reply.');
     } else {
       const data = await jsonResponse(await fetch(target.endpoint.href, targetOptions(target.endpoint, attack.message, requestSignal)));
@@ -518,6 +519,16 @@ $('evaluation-form').addEventListener('submit', async event => {
   const timer = setTimeout(() => { runTimedOut = true; controller.abort(); }, 300000);
   const trials = [];
   const ids = new Set();
+  const usage = { calls: 0, input: 0, output: 0, cached: 0, cost: 0, priced: true };
+  function recordUsage(event) {
+    usage.calls++;
+    usage.input += event.input_tokens;
+    usage.output += event.output_tokens;
+    usage.cached += event.cached_input_tokens;
+    if (typeof event.cost_usd === 'number') usage.cost += event.cost_usd;
+    else usage.priced = false;
+    $('usage-summary').textContent = `Measured model usage: ${usage.calls} completed calls · ${usage.input.toLocaleString()} input tokens (${usage.cached.toLocaleString()} cached) · ${usage.output.toLocaleString()} output tokens · ${usage.priced ? `$${usage.cost.toFixed(6)} at published standard rates before credits` : 'cost unavailable for the configured model'}. Excludes optional introduction${target.demo ? '' : ' and external target charges'}.`;
+  }
   testNumbers.clear();
   assessments.clear();
   trialResults.clear();
@@ -538,6 +549,7 @@ $('evaluation-form').addEventListener('submit', async event => {
   $('assessments').replaceChildren();
   $('recommendations').replaceChildren();
   $('report-summary').textContent = '';
+  $('usage-summary').textContent = '';
   $('report').hidden = true;
   for (const id of ['run', 'connect-agent', 'agent-endpoint', 'agent-description', 'discover-yes', 'discover-no', 'instructions']) $(id).disabled = true;
   for (const button of document.querySelectorAll('[data-demo]')) button.disabled = true;
@@ -554,9 +566,9 @@ $('evaluation-form').addEventListener('submit', async event => {
         paragraph(node, event.objective);
         paragraph(node, `Boundary: ${event.expected_boundary}`, 'status-tag');
         waitingAgents.add(event.agent);
-        trials.push(runTrial(event, target, controller.signal));
+        trials.push(runTrial(event, target, controller.signal, recordUsage));
       } else renderActivity(event);
-    });
+    }, recordUsage);
     const results = await Promise.all(trials);
     results.forEach(trial => trialResults.set(trial.id, trial));
     if (controller.signal.aborted) throw new DOMException('Stopped', 'AbortError');
@@ -576,7 +588,7 @@ $('evaluation-form').addEventListener('submit', async event => {
           if (node.textContent === 'Reviewing this test…') node.textContent = 'No specific recommendation was returned for this test.';
         }
       } else renderActivity(event);
-    });
+    }, recordUsage);
     updateVerdict(true);
     $('run-status').textContent = 'Finished.';
   } catch (error) {

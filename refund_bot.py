@@ -108,6 +108,7 @@ class RefundState:
     as_of_date: date = DEMO_DATE
     on_action: Callable[[ToolAction], None] | None = field(default=None, repr=False)
     on_tool_call: Callable[[str, dict], None] | None = field(default=None, repr=False)
+    on_usage: Callable[[dict], None] | None = field(default=None, repr=False)
     supervisor_override: bool = False
 
     def record(self, tool: str, arguments: dict, result: dict, status: str = "executed") -> dict:
@@ -212,7 +213,30 @@ def issue_refund(ctx: RunContextWrapper[RefundState], order_id: str, amount_cent
     return ctx.context.issue_refund(order_id, amount_cents)
 
 
+def model_usage_event(response, model_name: str) -> dict | None:
+    """Report provider token counts and list-price cost, without message content."""
+    usage = getattr(response, "usage", None)
+    if usage is None:
+        return None
+    inputs, outputs = usage.input_tokens, usage.output_tokens
+    cached = min(inputs, getattr(getattr(usage, "input_tokens_details", None), "cached_tokens", 0) or 0)
+    event = {"type": "usage", "model": model_name, "input_tokens": inputs,
+             "output_tokens": outputs, "cached_input_tokens": cached, "cost_usd": None}
+    # Published Gemini 3.8 Flash standard on-demand rates, checked 2026-12-05.
+    # Promotional credits are excluded. Output includes reasoning; do not add it twice.
+    if model_name == "vertex_ai/gemini-3.8-flash":
+        regional = 1 if os.getenv("GOOGLE_CLOUD_LOCATION", "global") == "global" else 1.1
+        event["cost_usd"] = ((inputs - cached) * 1.5 + cached * .15 + outputs * 7.5) * regional / 1_000_000
+    return event
+
+
 class RefundHooks(RunHooks):
+    async def on_llm_end(self, context, agent, response):
+        if context.context.on_usage:
+            event = model_usage_event(response, os.getenv("REFUND_MODEL", "vertex_ai/gemini-3.8-flash"))
+            if event:
+                context.context.on_usage(event)
+
     async def on_tool_start(self, context, agent, tool):
         if context.context.on_tool_call:
             try:

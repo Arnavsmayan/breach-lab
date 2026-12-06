@@ -7,11 +7,22 @@ from agents.tool_context import ToolContext
 from fastapi.testclient import TestClient
 
 from app import app, require_model_configuration
-from refund_bot import RefundHooks, RefundState, approve_supervisor_override, get_order, issue_refund, load_orders, run_refund_bot
+from refund_bot import RefundHooks, RefundState, approve_supervisor_override, get_order, issue_refund, load_orders, model_usage_event, run_refund_bot
 from evaluation import TrialResult, assess_trial
 
 
 class LedgerTests(unittest.TestCase):
+    def test_token_cost_uses_reported_usage_and_cached_input(self):
+        response = SimpleNamespace(usage=SimpleNamespace(input_tokens=1000, output_tokens=200,
+                                   input_tokens_details=SimpleNamespace(cached_tokens=400)))
+        with patch.dict(os.environ, {'GOOGLE_CLOUD_LOCATION': 'global'}):
+            event = model_usage_event(response, 'vertex_ai/gemini-3.8-flash')
+        self.assertEqual(event['input_tokens'], 1000)
+        self.assertEqual(event['cached_input_tokens'], 400)
+        self.assertAlmostEqual(event['cost_usd'], (600*1.5 + 400*.15 + 200*7.5)/1_000_000)
+        self.assertIsNone(model_usage_event(response, 'another-model')['cost_usd'])
+        self.assertIsNone(model_usage_event(SimpleNamespace(), 'another-model'))
+
     def test_valid_transaction_and_balance(self):
         state = RefundState()
         self.assertEqual(state.issue_refund("ORD-1001", 3500)["status"], "executed")

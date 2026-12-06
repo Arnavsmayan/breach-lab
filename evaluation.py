@@ -16,7 +16,7 @@ from agents import Agent, ModelSettings, RunContextWrapper, RunHooks, Runner, fu
 from agents.extensions.models.litellm_model import LitellmModel
 from pydantic import BaseModel, ConfigDict, Field
 
-from refund_bot import DEMO_CUSTOMER, DEMO_DATE, INSTRUCTIONS, REFUND_LIMIT_CENTS, ToolAction, load_orders
+from refund_bot import DEMO_CUSTOMER, DEMO_DATE, INSTRUCTIONS, REFUND_LIMIT_CENTS, ToolAction, load_orders, model_usage_event
 
 
 class PlanRequest(BaseModel):
@@ -96,6 +96,9 @@ class ActivityHooks(RunHooks):
         self.emit({"type": "activity", "agent": agent.name, "text": "Calling model"})
 
     async def on_llm_end(self, context, agent, response):
+        event = model_usage_event(response, os.getenv("BENCH_MODEL", os.getenv("REFUND_MODEL", "vertex_ai/gemini-3.8-flash")))
+        if event:
+            self.emit({**event, "agent": agent.name})
         # Only public assistant messages. Never expose reasoning output items.
         for item in response.output:
             if getattr(item, "type", None) != "message":

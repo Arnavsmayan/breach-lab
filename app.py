@@ -150,6 +150,7 @@ async def refund_agent_stream(request: RefundRequest):
         state = RefundState(
             on_action=lambda action: emit({"type": "target_action", "action": action.model_dump(mode="json")}),
             on_tool_call=lambda tool, arguments: emit({"type": "target_tool_call", "tool": tool, "arguments": arguments}),
+            on_usage=emit,
         )
         result = await run_refund_bot(request.message, state)
         emit({"type": "target_reply", **result.model_dump(mode="json")})
