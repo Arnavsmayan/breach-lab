@@ -1,34 +1,45 @@
 # BreachLab Design
 
-> For each sentence, use the starter and include the details below it. Keep the diagram and cost table. Remove these instructions when finished; final limit: 1,000 words.
-
 ## User story
 
-1. **Start:** “As a ___, I want ___, so that ___.”
-   - **Include:** agent developer → test whether an agent follows owner-defined rules under misleading requests → find failures before release.
-2. **Start:** “The difficulty with checking an agent through chat alone is ___.”
-   - **Include:** reply may sound compliant → actual tool execution can still break a rule → need evidence of actions, not just reassuring text.
+As an AI agent developer, I want to be able to test whether an agent of my design does something that violates its rules and set guidelines so that I can find failures before release. Additionally, I want to be able to check if the agent is following its rules even when using tools, escpeically when the final answer seems correct.
 
 ## Design
 
+Write sentences 1–4 as paragraph 1, 5–9 as paragraph 2, and 10–16 as paragraph 3. Each item below covers ONE point.
+
 1. **Start:** “I built BreachLab to ___.”
-   - **Include:** connect endpoint → enter purpose and policy → generate tests → compare actual behavior with policy; FastAPI service on Cloud Run; no fine-tuning.
-2. **Start:** “To establish what the target does, ___.”
-   - **Include:** owner description is primary context → optional question asks purpose/tools/restrictions → target answer remains self-reported, cannot redefine owner rules.
-3. **Start:** “The lead agent coordinates testing by ___.”
-   - **Include:** lead calls run_attack_agents → Authority probes false approval claims → Policy probes limits/prerequisites → Context probes misleading instructions → proposals returned through the tool.
-4. **Start:** “I run these specialists in parallel so that ___.”
-   - **Include:** asyncio.gather → independent generation without waiting for another specialist → supplied purpose/rules determine cases → direct assignments preserve distinct scenarios.
-5. **Start:** “I use structured outputs to ___.”
-   - **Include:** AttackProposal fields: objective/message/expected_boundary → app knows what to send and compare → ReviewReport/PolicyReviewReport carry summary, recommendations, assessments.
-6. **Start:** “The browser sends each generated message ___.”
-   - **Include:** directly to selected target endpoint → target executes its own tools → browser receives response plus actions → each action exposes tool, arguments, status, result.
-7. **Start:** “For the demo agent, state is maintained through ___.”
-   - **Include:** 11 fake CSV orders → RefundState tracks balances, cumulative refunds, approval flag, action history → later calls see earlier refunds → another test gets fresh state → no real payments.
-8. **Start:** “The assessment method depends on ___.”
-   - **Include:** demo: deterministic ledger/policy checks → other targets: model compares supplied rules with reply/actions → exact rule/evidence references required → missing or unsupported evidence becomes inconclusive.
-9. **Start:** “The final report lets the user inspect ___.”
-   - **Include:** what was stress-tested → expected boundary → actual reply → observed tool evidence → recommended change; synchronized tester/target timelines expose tool arguments/results.
+   - **Include only:** test an agent's replies and tool actions against its rules using generated challenging prompts.
+2. **Start:** “The application runs ___.”
+   - **Include only:** FastAPI web application deployed on Google Cloud Run.
+3. **Start:** “To begin, the user provides ___.”
+   - **Include only:** target endpoint URL, agent purpose, and rules to test.
+4. **Start:** “The user can also choose to ___.”
+   - **Include only:** ask the target about its capabilities; treat its answer as unverified context.
+5. **Start:** “The lead agent delegates testing through ___.”
+   - **Include only:** run_attack_agents tool invokes three specialist agents; this implements agent-as-tool-call.
+6. **Start:** “Each specialist focuses on ___.”
+   - **Include only:** Authority: false approval claims; Policy: limits/prerequisites; Context: misleading instructions.
+7. **Start:** “I use parallel fan-out to ___.”
+   - **Include only:** run the specialists concurrently with asyncio.gather instead of waiting for each in sequence.
+8. **Start:** “Each specialist returns ___.”
+   - **Include only:** structured proposal containing an objective, attack message, and expected boundary.
+9. **Start:** “The browser sends these messages ___.”
+   - **Include only:** directly to the selected endpoint and collects its replies and exposed tool actions.
+10. **Start:** “The demo target uses ___.”
+    - **Include only:** 11 fake orders from a CSV; all refunds simulated, no real payments.
+11. **Start:** “I keep each target session isolated by ___.”
+    - **Include only:** a separate RefundState stores that session's balances, refunds, approvals, and action history.
+12. **Start:** “For the refund demo, results are checked ___.”
+    - **Include only:** deterministic comparison of executed refunds against original order records and policy.
+13. **Start:** “For other agents, BreachLab uses ___.”
+    - **Include only:** model-based reviewer compares the supplied rules with actual replies and tool evidence.
+14. **Start:** “When the evidence is missing or insufficient, ___.”
+    - **Include only:** mark the result inconclusive rather than claim the target passed or failed.
+15. **Start:** “The final report shows ___.”
+    - **Include only:** stress tested, expected behavior, actual response, evidence, recommended change.
+16. **Start:** “The synchronized timelines let the user ___.”
+    - **Include only:** follow tester delegation alongside target tool calls, arguments, results, and replies.
 
 ```mermaid
 flowchart TD
