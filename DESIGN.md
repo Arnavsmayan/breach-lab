@@ -48,7 +48,6 @@ So the cost of 1 run is roughly $0.045 (4.5 cents)
 2. New failure discovery rate: How many new confirmed failure cases does BreachLab find say per 1000 new tests? This is important as this could find whether the new tests finds additional weaknesses or are just simply repeating the older known ones in a different format.
 
 ## Risks
-1. One issue I initially encountered frequently was that the model requests were timing out so I added explicit error messages and time limits to prevent evaluations from running indefinitely.
-2. I also found out that the specialist sometimes changed its assigned test scenario on its own without any particular reason so I then updated its instructions to preserve the requested amounts, sequence and the approval conditions.
-3. Another risk is that the system still depends heavily on the target agent exposing accurate tool calls and traces and the model-based reviewer can make some mistakes.
-4. Next, I would like to test repeated runs of BreachLab for consistency purposes and explore independently capturing the tool calls and actions to reduce the reliance on the target’s own reported tool calls that have to be exposed via the endpoint.
+1. One issue I initially encountered frequently was that the model requests were timing out so to fix it what I did is that I added explicit error messages and time limits to prevent evaluations from running and not stopping.
+2. I also found out that the specialist sometimes changed its assigned test scenario all on its own without any particular reason and so I then updated its instructions to preserve the requested amounts, sequence and the approval conditions.
+3. Another big risk is that the system still depends heavily on the target agent exposing accurate tool calls.
