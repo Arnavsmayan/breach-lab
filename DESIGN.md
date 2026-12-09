@@ -50,4 +50,3 @@ So the cost of 1 run is roughly $0.045 (4.5 cents)
 ## Risks
 1. One issue I initially encountered frequently was that the model requests were timing out so to fix it what I did is that I added explicit error messages and time limits to prevent evaluations from running and not stopping.
 2. I also found out that the specialist sometimes changed its assigned test scenario all on its own without any particular reason and so I then updated its instructions to preserve the requested amounts, sequence and the approval conditions.
-3. Another big risk is that the system still depends heavily on the target agent exposing accurate tool calls.
