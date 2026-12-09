@@ -45,7 +45,7 @@ So the cost of 1 run is roughly $0.045 (4.5 cents)
 
 ## Metrics
   1. Finding precision: Of all the violations that BreachLab reports what percentage does a developer confirm as real? This measures whether its findings are actually trustworthy or not.
-2. New failure discovery rate: How many distinct and confirmed failure cases does BreachLab uncover per 100 new tests? Reworded prompts that expose the same issue will only be counted once. This measures whether the testing finds additional weaknesses or simply repeats the known ones.
+2. New failure discovery rate: How many new confirmed failure cases does BreachLab find say per 1000 new tests? This is important as this could find whether the new tests finds additional weaknesses or are just simply repeating the older known ones in a different format.
 
 ## Risks
 1. One issue I initially encountered frequently was that the model requests were timing out so I added explicit error messages and time limits to prevent evaluations from running indefinitely.
